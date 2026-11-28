@@ -1,0 +1,18 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}) });
+const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 } });
+const page = await ctx.newPage(); const errs = [];
+page.on('pageerror', e => errs.push(String(e)));
+page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|fonts\.g/.test(m.text())) errs.push(m.text()); });
+await page.goto('https://qslns.github.io/bjt-words/?t=' + Date.now());
+await page.waitForSelector('#v-home .book', { state: 'attached', timeout: 90000 });
+const info = await page.evaluate(() => { const d = JSON.parse(document.getElementById('bjt-data').textContent).words; const n3 = d.filter(w => w.jl === 3).sort((a, b) => a.jn - b.jn), n2 = d.filter(w => w.jl === 2).sort((a, b) => a.jn - b.jn);
+  const cnt = a => a.reduce((o, w) => (o[w.jg] = (o[w.jg] || 0) + 1, o), {});
+  return { ver: document.querySelector('.ver').textContent, n3: n3.slice(0, 5).map(w => w.w + ' ' + w.jg).join(', '), n3_1000: n3[999].w + ' ' + n3[999].jg, n2: n2.slice(0, 5).map(w => w.w + ' ' + w.jg).join(', '), g3: cnt(n3), g2: cnt(n2) }; });
+console.log(JSON.stringify(info));
+await page.evaluate(() => document.querySelectorAll('#v-home details.gf').forEach(d => { d.open = true; })); await page.waitForTimeout(100);
+const i3 = await page.evaluate(() => window.__t.CHAPTERS.find(c => c.lv === 3).i);
+await page.click('#v-home .book[data-i="' + i3 + '"] >> visible=true'); await page.waitForSelector('#v-study .sbar', { state: 'visible' }); await page.waitForTimeout(400);
+console.log('N3·1章 첫 카드 배지:', await page.$$eval('#v-study .cf-top .tb-t', a => a.map(x => x.textContent).join(' | ')), '/', await page.textContent('#v-study .sbar .sb-t'));
+console.log('errors', errs.length, errs.slice(0, 2).join(' | '));
+await browser.close();
