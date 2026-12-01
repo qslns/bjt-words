@@ -63,12 +63,40 @@ if os.path.exists(REPO + '/tools/voice_jobs.json'):
                 if fn.endswith('.mp3'): av[sub + '/' + fn[:-4]] = hashlib.md5(open(dd + '/' + fn, 'rb').read()).hexdigest()[:8]
     data['av'] = av; data['avh'] = hashlib.md5(json.dumps(av, sort_keys=True).encode()).hexdigest()[:8]
     print('audio versions', len(av), data['avh'])
+# 12/1 JPT 창: 잠근 묶음. JX_PAYLOAD=묶음.json(order·g·cards) + JX_KEY=열쇠 파일(저장소 밖) → data.jx = {n, c}. JX_PLAIN=1이면 잠그지 않고 data.jxp(시험용 — 배포 금지)
+JXP = os.environ.get('JX_PAYLOAD')
+if JXP:
+    pay = json.load(open(JXP, encoding='utf-8')); pay['jx'] = 1
+    ids = {w['id'] for w in data['words']}
+    cards = pay.get('cards', [])
+    assert all(c['id'] >= 30000 and c['id'] not in ids for c in cards), 'JPT 새 카드 id는 30000부터, 기존 단어와 겹치면 안 됨'
+    assert len({c['id'] for c in cards}) == len(cards)
+    known = ids | {c['id'] for c in cards}
+    assert all(i in known for i in pay['order']) and len(set(pay['order'])) == len(pay['order']), 'JPT 순서에 없는 id·겹친 id'
+    assert all(g in ('S', 'A', 'B', 'C') for g in pay.get('g', {}).values())
+    if os.environ.get('JX_PLAIN') == '1':
+        data['jxp'] = pay; print('jx PLAIN (시험용)', len(pay['order']), 'order', len(cards), 'cards')
+    else:
+        import base64, secrets
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
+        kp = os.path.realpath(os.environ['JX_KEY'])
+        assert not kp.startswith(os.path.realpath(REPO) + os.sep), '열쇠 파일을 저장소 안에 두면 안 됨'
+        kt = open(kp).read().strip()
+        key = base64.urlsafe_b64decode(kt + '=' * (-len(kt) % 4))
+        assert len(key) == 32 and len(kt) == 43
+        nonce = secrets.token_bytes(12)
+        raw = json.dumps(pay, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+        ct = Cipher(algorithms.ChaCha20(key, b'\x00' * 4 + nonce), mode=None).encryptor().update(raw)
+        assert Cipher(algorithms.ChaCha20(key, b'\x00' * 4 + nonce), mode=None).decryptor().update(ct) == raw
+        data['jx'] = {'n': base64.b64encode(nonce).decode(), 'c': base64.b64encode(ct).decode()}
+        print('jx locked', len(pay['order']), 'order', len(cards), 'cards', len(ct), 'bytes')
 js = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 html = tpl.replace('__BJT_DATA__', js).replace("'__APP_MODE__'", repr(mode)).replace('__APP_URL__', app_url).replace('__AUDIO_MB__', audio_mb)
 import datetime
 build = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime('%m/%d %H:%M')
 html = html.replace('__BUILD__', build)
 assert '__BJT_DATA__' not in html and '__APP_MODE__' not in html and '__BUILD__' not in html
+if JXP and os.environ.get('JX_PLAIN') != '1': assert '"jxp"' not in html and '"jx":1' not in html, '잠근 빌드에 평문 묶음이 들어감'
 os.makedirs(outdir, exist_ok=True)
 open(os.path.join(outdir, 'index.html'), 'w', encoding='utf-8').write(html)
 ver = hashlib.sha1(html.encode('utf-8')).hexdigest()[:10]

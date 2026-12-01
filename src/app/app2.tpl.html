@@ -394,6 +394,10 @@ rt{font-family:var(--f-jp);font-size:.5em;font-weight:500;color:var(--ink-2);let
 .tb-t+.tb-t{margin-left:4px}
 .t-L{border-color:var(--stamp);color:var(--stamp)}
 .t-L.t-S{background:var(--stamp);color:var(--on-stamp);border-color:var(--stamp)}
+.t-X{border-width:2px}
+.jx-lock{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:2px}
+.jx-lock b{font-size:15px}
+.jx-lock span{font-size:13px;color:var(--ink-3)}
 .gf .g-wk{font-size:13px;font-weight:700;color:var(--ink-2)}
 .pw{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:2px 0 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}
 .pw b{font-size:15px}
@@ -777,6 +781,62 @@ const STANDALONE = (() => { try { return (window.matchMedia && window.matchMedia
 
 /* ================= 데이터 ================= */
 const DATA = JSON.parse(document.getElementById('bjt-data').textContent);
+/* 12/1 JPT 창: 잠근 묶음(DATA.jx = {n: 논스, c: 암호문})을 이 기기에 저장된 열쇠로 풂(ChaCha20). 열쇠는 '#jk=…'가 붙은 주소를 한 번 열면 저장됨.
+   풀리면 새 카드를 단어 목록 뒤에 붙임 — 그 전에는 이 창의 단어·순서·등급이 페이지 어디에도 없음. DATA.jxp = 잠그지 않은 묶음(시험용) */
+const JXK = 'bjt500.jxkey.v1', JX_ID0 = 30000;
+const JX = (() => {
+  const out = {state: 'none', order: [], g: {}, add: 0, fresh: false};
+  const b64 = t => { const b = atob(String(t).replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+  const chacha = (key, nonce, data) => {
+    const kd = new DataView(key.buffer, key.byteOffset, 32), nd = new DataView(nonce.buffer, nonce.byteOffset, 12);
+    const st = new Uint32Array(16), x = new Uint32Array(16), res = new Uint8Array(data.length), blk = new Uint8Array(64), bd = new DataView(blk.buffer);
+    st[0] = 0x61707865; st[1] = 0x3320646e; st[2] = 0x79622d32; st[3] = 0x6b206574;
+    for (let i = 0; i < 8; i++) st[4 + i] = kd.getUint32(i * 4, true);
+    st[12] = 0; for (let i = 0; i < 3; i++) st[13 + i] = nd.getUint32(i * 4, true);
+    const qr = (a, b, c, d) => {
+      x[a] += x[b]; x[d] ^= x[a]; x[d] = (x[d] << 16) | (x[d] >>> 16);
+      x[c] += x[d]; x[b] ^= x[c]; x[b] = (x[b] << 12) | (x[b] >>> 20);
+      x[a] += x[b]; x[d] ^= x[a]; x[d] = (x[d] << 8) | (x[d] >>> 24);
+      x[c] += x[d]; x[b] ^= x[c]; x[b] = (x[b] << 7) | (x[b] >>> 25);
+    };
+    for (let off = 0; off < data.length; off += 64) {
+      x.set(st);
+      for (let r = 0; r < 10; r++) { qr(0, 4, 8, 12); qr(1, 5, 9, 13); qr(2, 6, 10, 14); qr(3, 7, 11, 15); qr(0, 5, 10, 15); qr(1, 6, 11, 12); qr(2, 7, 8, 13); qr(3, 4, 9, 14); }
+      for (let i = 0; i < 16; i++) bd.setUint32(i * 4, (x[i] + st[i]) >>> 0, true);
+      const n = Math.min(64, data.length - off);
+      for (let i = 0; i < n; i++) res[off + i] = data[off + i] ^ blk[i];
+      st[12]++;
+    }
+    return res;
+  };
+  let key = '';
+  try {
+    const m = /[#&]jk=([A-Za-z0-9_-]{43})(?:&|$)/.exec(location.hash || '');
+    if (m) { localStorage.setItem(JXK, m[1]); out.fresh = true; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+    key = localStorage.getItem(JXK) || '';
+  } catch (e) {}
+  let pay = DATA.jxp && typeof DATA.jxp === 'object' ? DATA.jxp : null;
+  if (!pay && DATA.jx && DATA.jx.c) {
+    out.state = 'locked';
+    if (/^[A-Za-z0-9_-]{43}$/.test(key)) {
+      out.state = 'bad';
+      try { const o = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(chacha(b64(key), b64(DATA.jx.n), b64(DATA.jx.c)))); if (o && o.jx === 1) pay = o; } catch (e) {}
+    }
+  }
+  if (pay && Array.isArray(pay.order) && Array.isArray(DATA.words)) {
+    const have = new Set(DATA.words.map(w => w.id));
+    (Array.isArray(pay.cards) ? pay.cards : []).forEach(c => {
+      if (!c || typeof c !== 'object' || have.has(c.id)) return;
+      DATA.words.push(c); have.add(c.id); out.add++;
+      (c.kj || []).forEach(k => { const e = DATA.kanji && DATA.kanji[k]; if (e && Array.isArray(e.u) && !e.u.includes(c.id)) e.u.push(c.id); });
+    });
+    out.order = pay.order.filter((id, i, a) => have.has(id) && a.indexOf(id) === i);
+    out.g = pay.g && typeof pay.g === 'object' ? pay.g : {};
+    out.state = 'open';
+  }
+  delete DATA.jx; delete DATA.jxp;
+  return out;
+})();
 const W = DATA.words, K = DATA.kanji;
 const byId = new Map(W.map(w => [w.id, w]));
 const ORDER = W.filter(w => w.ord != null).sort((a, b) => a.ord - b.ord).map(w => w.id);
@@ -795,17 +855,21 @@ const LNO = new Map();
 const JG = new Map(W.filter(w => w.jg).map(w => [w.id, w.jg]));
 LV.forEach(L => LORDER[L].forEach((id, i) => { if (!LNO.has(id)) LNO.set(id, {L, n: i + 1, g: JG.get(id) || ''}); }));
 const LTOTAL = LV.reduce((n, L) => n + LORDER[L].length, 0);
-const ALL_IDS = ORDER.concat(BORDER.filter(id => !NO.has(id)), [].concat(...LV.map(L => LORDER[L])).filter(id => !NO.has(id) && !BNO.has(id)));
+/* 12/1 JPT 창: 순서 = JPT 출제 등급 높은 순(묶음에 든 순서 그대로). 다른 칸과 겹치는 카드는 같은 카드라 기록이 같이 쌓임 */
+const XORDER = JX.order.filter(id => byId.has(id));
+const XNO = new Map(XORDER.map((id, i) => [id, {n: i + 1, g: 'SABC'.includes(JX.g[id]) && String(JX.g[id]).length === 1 ? JX.g[id] : ''}]));
+const XTOTAL = XORDER.length;
+const ALL_IDS = ORDER.concat(BORDER.filter(id => !NO.has(id)), [].concat(...LV.map(L => LORDER[L])).filter(id => !NO.has(id) && !BNO.has(id)), XORDER.filter(id => !NO.has(id) && !BNO.has(id) && !LNO.has(id)));
 const ALLN = ALL_IDS.length;
 const lvLab = id => { const l = LNO.get(id); return l ? 'N' + l.L + ' ' + l.n : ''; };
-const numLabel = id => [NO.has(id) ? 'No.' + NO.get(id) : '', BNO.has(id) ? '기본 ' + BNO.get(id) : '', lvLab(id)].filter(Boolean).join(' · ');
-const rowNum = id => NO.has(id) ? NO.get(id) : BNO.has(id) ? '기' + BNO.get(id) : LNO.has(id) ? 'N' + LNO.get(id).L + '·' + LNO.get(id).n : '';
-const jptNo = id => BNO.has(id) ? BNO.get(id) : LNO.has(id) ? 2000 + (LNO.get(id).L === 3 ? 0 : 2000) + LNO.get(id).n : 9000 + (NO.has(id) ? NO.get(id) : 0);
-const sortNo = id => NO.has(id) ? NO.get(id) : BNO.has(id) ? TOTAL + BNO.get(id) : TOTAL + 5000 + (LNO.has(id) ? (LNO.get(id).L === 3 ? 0 : 5000) + LNO.get(id).n : 0);
-const CATS = [['org','조직·사람'],['mtg','회의·보고'],['sch','일정·기한'],['tel','전화·방문'],['doc','메일·문서'],['deal','거래·물류'],['money','돈·회계'],['sales','영업·시장'],['graph','수치·그래프'],['hr','인사·근무'],['trouble','문제·대응'],['verb','업무 동사'],['formal','격식어·부사'],['kata','가타카나'],['keigo','경어·정형 표현'],['it','업무·시스템'],['gen','일반 어휘']];
+const numLabel = id => [NO.has(id) ? 'No.' + NO.get(id) : '', BNO.has(id) ? '기본 ' + BNO.get(id) : '', XNO.has(id) ? 'JPT ' + XNO.get(id).n : '', lvLab(id)].filter(Boolean).join(' · ');
+const rowNum = (id, jx) => jx && XNO.has(id) ? 'J' + XNO.get(id).n : NO.has(id) ? NO.get(id) : BNO.has(id) ? '기' + BNO.get(id) : LNO.has(id) ? 'N' + LNO.get(id).L + '·' + LNO.get(id).n : XNO.has(id) ? 'J' + XNO.get(id).n : '';
+const jptNo = id => BNO.has(id) ? BNO.get(id) : XNO.has(id) ? 1400 + XNO.get(id).n * 0.3 : LNO.has(id) ? 2000 + (LNO.get(id).L === 3 ? 0 : 2000) + LNO.get(id).n : 9000 + (NO.has(id) ? NO.get(id) : 0);
+const sortNo = id => NO.has(id) ? NO.get(id) : BNO.has(id) ? TOTAL + BNO.get(id) : LNO.has(id) ? TOTAL + 5000 + (LNO.get(id).L === 3 ? 0 : 5000) + LNO.get(id).n : XNO.has(id) ? TOTAL + 3000 + XNO.get(id).n : TOTAL + 5000;
+const CATS = [['org','조직·사람'],['mtg','회의·보고'],['sch','일정·기한'],['tel','전화·방문'],['doc','메일·문서'],['deal','거래·물류'],['money','돈·회계'],['sales','영업·시장'],['graph','수치·그래프'],['hr','인사·근무'],['trouble','문제·대응'],['verb','업무 동사'],['formal','격식어·부사'],['kata','가타카나'],['keigo','경어·정형 표현'],['it','업무·시스템'],['gen','일반 어휘'],['j1','한자 1자'],['j2','한자 2자'],['jv','동사'],['jc','복합 동사'],['ja','형용사'],['jd','부사'],['jo','의성어·의태어'],['jg','문법 표현'],['ji','관용 표현'],['jp','속담']];
 const CAT = {};
 CATS.forEach(([k, name]) => { CAT[k] = name; });
-const SCENE = {tel:['청해','전화'], mtg:['청해','회의'], talk:['청해','사내 대화'], visit:['청해','방문 응대'], biz:['청해','상담'], graph:['청독해','그래프'], doc:['청독해','자료'], mail:['독해','메일'], notice:['독해','공지'], report:['독해','보고·규정'], news:['독해','기사']};
+const SCENE = {p1:['청해','사진 묘사'], p2:['청해','질의응답'], p3:['청해','회화'], p4:['청해','설명문'], p7:['독해','문장'], p8:['독해','지문'], tel:['청해','전화'], mtg:['청해','회의'], talk:['청해','사내 대화'], visit:['청해','방문 응대'], biz:['청해','상담'], graph:['청독해','그래프'], doc:['청독해','자료'], mail:['독해','메일'], notice:['독해','공지'], report:['독해','보고·규정'], news:['독해','기사']};
 /* 장(章): 250개 묶음 안에서 50개씩 누적 → 500개마다 총정리 → 마지막에 전체 */
 function genChapters(total) {
   const list = [];
@@ -825,23 +889,46 @@ function genChapters(total) {
 const PSIG = (() => { const out = []; for (let p = 0; p * 500 < TOTAL; p++) { let h = 2166136261; const part = ORDER.slice(p * 500, p * 500 + 500); for (const id of part) { h ^= id; h = Math.imul(h, 16777619) >>> 0; } out.push(h.toString(36) + '.' + part.length); } return out; })();
 const chKey = (c, sig) => c.kind === 'all' ? 'all:' + sig.join(',') : sig[c.part] + ':' + c.a + '-' + c.b + ':' + c.kind;
 const CHAPTERS = genChapters(TOTAL).map((c, i) => Object.assign(c, {i, ids: ORDER.slice(c.a - 1, c.b), cnt: c.b - c.a + 1, key: chKey(c, PSIG)}));
-const BCH0 = CHAPTERS.length, LCH0 = {};
+/* 12/1 JPT 창의 장: 하루 분량 묶음(250개 4묶음 → 145개 4묶음, 그 뒤는 250개씩) 안에서 50개씩 누적 → 부(1–500 · 501–1,000 · 1,001–1,580 …)마다 총정리 → 전체.
+   묶음이 뒤에 더 붙어도 앞 장의 내용(키)은 안 바뀜 */
+const jxPartOf = a => a <= 500 ? 0 : a <= 1000 ? 1 : a <= 1580 ? 2 : 3 + Math.floor((a - 1581) / 500);
+const jxPartA = p => p === 0 ? 1 : p === 1 ? 501 : p === 2 ? 1001 : 1581 + (p - 3) * 500;
+const jxPartB = p => p === 0 ? 500 : p === 1 ? 1000 : p === 2 ? 1580 : 2080 + (p - 3) * 500;
+function genJxChapters(total) {
+  const list = [], cut = [0, 250, 500, 750, 1000, 1145, 1290, 1435, 1580];
+  while (cut[cut.length - 1] < total) cut.push(cut[cut.length - 1] + 250);
+  let blkN = 0, lastPart = -1;
+  for (let k = 0; k + 1 < cut.length && cut[k] < total; k++) {
+    const bs = cut[k] + 1, be = Math.min(total, cut[k + 1]), part = jxPartOf(bs);
+    if (part !== lastPart) { blkN = 0; lastPart = part; }
+    for (let e = Math.min(be, bs + 49); ; e = Math.min(be, e + 50)) { list.push({a: bs, b: e, blk: blkN % 2 ? 'B' : 'A', kind: 'step', part}); if (e >= be) break; }
+    blkN++;
+    const more = cut[k + 1] < total;
+    if ((!more || jxPartOf(cut[k + 1] + 1) !== part) && be - jxPartA(part) + 1 > 250) list.push({a: jxPartA(part), b: be, blk: 'Z', kind: 'review', part});
+  }
+  if (total > 500) list.push({a: 1, b: total, blk: 'Z', kind: 'all', part: 0});
+  return list;
+}
+const BCH0 = CHAPTERS.length, LCH0 = {}, XCH = {i0: -1};
 (() => {
   const hs = ids => { let h = 2166136261; for (const id of ids) { h ^= id; h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + '.' + ids.length; };
   genChapters(BTOTAL).forEach(c => { const ids = BORDER.slice(c.a - 1, c.b); CHAPTERS.push(Object.assign(c, {i: CHAPTERS.length, ids, cnt: ids.length, basic: true, key: 'B:' + hs(ids) + ':' + c.a + '-' + c.b + ':' + c.kind})); });
   LV.forEach(L => { LCH0[L] = CHAPTERS.length; const gl = genChapters(LORDER[L].length); if (LORDER[L].length > 1000) gl.splice(gl.length - 1, 0, {a: 1, b: 1000, blk: 'Z', kind: 'all', part: 0, core: true}); gl.forEach(c => { const ids = LORDER[L].slice(c.a - 1, c.b); CHAPTERS.push(Object.assign(c, {i: CHAPTERS.length, ids, cnt: ids.length, lv: L, key: 'N' + L + ':' + hs(ids) + ':' + c.a + '-' + c.b + ':' + c.kind})); }); });
+  XCH.i0 = CHAPTERS.length;
+  genJxChapters(XTOTAL).forEach(c => { const ids = XORDER.slice(c.a - 1, c.b); CHAPTERS.push(Object.assign(c, {i: CHAPTERS.length, ids, cnt: ids.length, jx: true, key: 'X:' + hs(ids) + ':' + c.a + '-' + c.b + ':' + c.kind})); });
 })();
 const KEY2I = new Map(CHAPTERS.map(c => [c.key, c.i]));
 const LAYOUT = 'v4';
 const LEGACY = {'v3:2697:60': ['zkf6ci.500', '1g6pezw.500', 'ppslt0.500', '1ytbfhm.500', 'dj9ngn.500', 'dxqmwp.197']};
 function legacyKeys(lay) { const sig = LEGACY[lay]; if (!sig) return null; return genChapters(+String(lay).split(':')[1]).map(c => chKey(c, sig)); }
-const chName = i => { const c = CHAPTERS[i]; return c && c.lv ? 'N' + c.lv + '·' + (i - LCH0[c.lv] + 1) + '章' : c && c.basic ? '基本' + (i - BCH0 + 1) + '章' : '第' + (i + 1) + '章'; };
-const chRange = c => (c.lv ? 'N' + c.lv + ' ' : c.basic ? '기본 ' : 'No.') + c.a + '–' + c.b;
+const chName = i => { const c = CHAPTERS[i]; return c && c.jx ? 'JPT·' + (i - XCH.i0 + 1) + '章' : c && c.lv ? 'N' + c.lv + '·' + (i - LCH0[c.lv] + 1) + '章' : c && c.basic ? '基本' + (i - BCH0 + 1) + '章' : '第' + (i + 1) + '章'; };
+const chRange = c => (c.jx ? 'JPT ' : c.lv ? 'N' + c.lv + ' ' : c.basic ? '기본 ' : 'No.') + c.a + '–' + c.b;
 /* 11/14 500개 묶음(홈의 작은 접기 하나) → 이름·단어: 묶음별 약점 */
 const PARTS = new Map();
 for (let p = 0; p * 500 < TOTAL; p++) PARTS.set('p' + p, {name: (p + 1) + '부', ids: ORDER.slice(p * 500, p * 500 + 500)});
 for (let p = 0; p * 500 < BTOTAL; p++) PARTS.set('b' + p, {name: '기본 ' + (p + 1), ids: BORDER.slice(p * 500, p * 500 + 500)});
 LV.forEach(L => { for (let p = 0; p * 500 < LORDER[L].length; p++) PARTS.set('l' + L + '_' + p, {name: 'N' + L + ' ' + (p + 1) + '부', ids: LORDER[L].slice(p * 500, p * 500 + 500)}); });
+for (let p = 0; jxPartA(p) <= XTOTAL; p++) PARTS.set('x' + p, {name: 'JPT ' + (p + 1) + '부', ids: XORDER.slice(jxPartA(p) - 1, jxPartB(p))});
 PARTS.forEach(v => { v.set = new Set(v.ids); });
 const pName = g => PARTS.has(g) ? PARTS.get(g).name : '';
 
@@ -981,18 +1068,29 @@ function cleanW(x) {
   const rm = +x.rm;
   return {n: nn(x.n), m: nn(x.m), l: x.l === 1 ? 1 : x.l === 0 ? 0 : -1, t: nn(x.t), pin: x.pin ? 1 : 0, rm: Number.isFinite(rm) && rm >= 0 ? rm : -1, u: nn(x.u)};
 }
-const blankH = () => ({ch: {}, w: {}, wr: null, wru: 0, wrp: {}, wrpu: {}, g: {tt: 0, d: {}}, lt: {pos: 0, done: 0, t: 0, u: 0}, lay: LAYOUT, rs: 0, u: 0});
+const blankH = () => ({ch: {}, w: {}, wr: null, wru: 0, wrp: {}, wrpu: {}, g: {tt: 0, d: {}}, lt: {pos: 0, done: 0, t: 0, u: 0}, lay: LAYOUT, rs: 0, u: 0, zz: {ch: {}, w: {}, wrp: {}, wrpu: {}}});
 function cleanLt(x) { x = obj(x); let pos = Math.min(Math.floor(nn(x.pos)), Math.max(0, TOTAL - 1)); const id = +x.id; if (Number.isInteger(id) && NO.has(id)) pos = NO.get(id) - 1; return {pos, id: ORDER[pos], done: nn(x.done), t: nn(x.t), u: nn(x.u)}; }
 function normH(o) {
   const h = blankH();
   if (!o || typeof o !== 'object') return h;
   /* 장 기록은 장의 지문(key)으로 찾아 옮김: 내용이 바뀐 장만 비워짐. 단어 기록은 항상 그대로 */
   const ch = obj(o.ch), lk = o.lay === LAYOUT ? null : legacyKeys(o.lay);
-  for (const k in ch) { const c = cleanCh(ch[k]); if (!c) continue; const key = c.k || (lk ? lk[+k] : null); const i = key != null ? KEY2I.get(key) : undefined; if (i != null) { c.k = key; h.ch[i] = c; } }
+  /* 12/1 zz: JPT 묶음이 안 풀린 상태(열쇠 없음 등)에서는 JPT 장(키 'X:')·새 단어(id 30000~)·JPT 부 약점 기록을 손대지 않고 그대로 간직했다가, 풀렸을 때 제자리로 돌려놓음 */
+  const zz = obj(o.zz), keepX = JX.state !== 'open';
+  const putCh = (raw, k) => { const c = cleanCh(raw); if (!c) return; const key = c.k || (lk ? lk[+k] : null); const i = key != null ? KEY2I.get(key) : undefined;
+    if (i != null) { if (!h.ch[i] || c.u >= h.ch[i].u) { c.k = key; h.ch[i] = c; } } else if (keepX && typeof key === 'string' && key.slice(0, 2) === 'X:') h.zz.ch[key] = raw; };
+  { const zc = obj(zz.ch); for (const k in zc) putCh(zc[k], k); }
+  for (const k in ch) putCh(ch[k], k);
   const w = obj(o.w);
-  for (const k in w) { if (byId.has(+k)) { const c = cleanW(w[k]); if (c) h.w[+k] = c; } }
+  const putW = (raw, k) => { if (byId.has(+k)) { const c = cleanW(raw); if (c && (!h.w[+k] || c.u >= h.w[+k].u)) h.w[+k] = c; } else if (keepX && +k >= JX_ID0 && raw && typeof raw === 'object') h.zz.w[k] = raw; };
+  { const zw = obj(zz.w); for (const k in zw) putW(zw[k], k); }
+  for (const k in w) putW(w[k], k);
   h.wr = cleanRun(o.wr); h.wru = nn(o.wru);
-  { const wp = obj(o.wrp), wpu = obj(o.wrpu); for (const k in wp) if (PARTS.has(k)) { const r = cleanRun(wp[k]); if (r) h.wrp[k] = r; } for (const k in wpu) if (PARTS.has(k)) h.wrpu[k] = nn(wpu[k]); }
+  { const wp = obj(o.wrp), wpu = obj(o.wrpu), zp = obj(zz.wrp), zpu = obj(zz.wrpu), isX = k => keepX && /^x\d+$/.test(k);
+    const putR = (raw, k) => { if (PARTS.has(k)) { const r = cleanRun(raw); if (r) h.wrp[k] = r; } else if (isX(k) && raw && typeof raw === 'object') h.zz.wrp[k] = raw; };
+    const putU = (raw, k) => { if (PARTS.has(k)) h.wrpu[k] = Math.max(h.wrpu[k] || 0, nn(raw)); else if (isX(k)) h.zz.wrpu[k] = nn(raw); };
+    for (const k in zp) putR(zp[k], k); for (const k in wp) putR(wp[k], k);
+    for (const k in zpu) putU(zpu[k], k); for (const k in wpu) putU(wpu[k], k); }
   h.lt = cleanLt(o.lt);
   const g = obj(o.g); h.g.tt = nn(g.tt);
   const d = obj(g.d); for (const k in d) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) h.g.d[k] = nn(d[k]);
@@ -1541,6 +1639,7 @@ function askConfirm(title, msg, okLabel, cb, danger) {
 }
 const tagsHTML = id => { const w = byId.get(id), out = [];
   if (BNO.has(id)) out.push('<b class="tb-t t-K" title="기본 단어">기본</b>');
+  { const x = XNO.get(id); if (x) out.push('<b class="tb-t t-X' + (x.g === 'S' ? ' t-S' : '') + '" title="JPT' + (x.g ? ' 출제 등급 ' + x.g + '급' : '') + '">JPT' + (x.g ? ' ' + x.g : '') + '</b>'); }
   if (NO.has(id)) out.push('<b class="tb-t' + (w.t === 'S' ? ' t-S' : '') + '" title="BJT ' + w.t + '급">BJT ' + w.t + '</b>');
   const l = LNO.get(id); if (l) out.push('<b class="tb-t t-L' + (l.g === 'S' ? ' t-S' : '') + '" title="JLPT N' + l.L + (l.g ? ' · 사용 빈도 ' + l.g + '급' : '') + '">N' + l.L + (l.g ? ' ' + l.g : '') + '</b>');
   return out.join('') || tierTag(w && w.t); };
@@ -1555,7 +1654,7 @@ function findResume() {
   for (const k in H.wrp) { const r = H.wrp[k]; if (r && (!best || r.u > best.u)) best = {kind: 'weak', g: k, u: r.u, r}; }
   return best;
 }
-const suggestNext = () => { for (const c of CHAPTERS.filter(c => c.basic).concat(CHAPTERS.filter(c => c.lv === 3), CHAPTERS.filter(c => c.lv === 2), CHAPTERS.filter(c => !c.basic && !c.lv))) { const ch = H.ch[c.i]; if (!ch || ch.n === 0) return c.i; } return CHAPTERS.length - 1; };
+const suggestNext = () => { for (const c of CHAPTERS.filter(c => c.basic).concat(CHAPTERS.filter(c => c.jx), CHAPTERS.filter(c => c.lv === 3), CHAPTERS.filter(c => c.lv === 2), CHAPTERS.filter(c => !c.basic && !c.lv && !c.jx))) { const ch = H.ch[c.i]; if (!ch || ch.n === 0) return c.i; } return CHAPTERS.length - 1; };
 function bookHTML(c, wide) {
   const ch = H.ch[c.i] || {n: 0, cur: null, last: null};
   const inprog = !!ch.cur;
@@ -1597,13 +1696,14 @@ function renderHome() {
         : '<span class="dchip" title="' + (exD.getUTCMonth() + 1) + '/' + exD.getUTCDate() + '(' + WD[exD.getUTCDay()] + ') 시험">' + ddTxt + '</span>') + '<div class="grow"></div>' +
       (FS.ok && !STANDALONE ? '<button class="tb" data-act="full" aria-label="전체화면">' + ICON.full + '<span class="sm-hide">전체화면</span></button>' : '') +
       '<button class="tb" data-act="settings" aria-label="설정">' + ICON.gear + '</button></header>' +
-    '<div class="scroll"><div class="wrap home">' + installHint() + weakTopHTML() + banner + basicHTML() + partsHTML() + lvHTML(3) + lvHTML(2) + kzHomeHTML() +
+    '<div class="scroll"><div class="wrap home">' + installHint() + weakTopHTML() + banner + basicHTML() + jxHTML() + partsHTML() + lvHTML(3) + lvHTML(2) + kzHomeHTML() +
       '<section class="grp"><div class="zrow"><div class="side"><button class="btn big" data-act="browse"><span>전체 단어 목록</span><small>' + ALLN.toLocaleString() + '</small></button></div>' +
         '<div class="side"><div class="stats"><span>본 단어 <b>' + seen + '</b>/' + ALLN + '</span><span>마지막 판정 앎 <b>' + okN + '</b></span><span>끝낸 장 <b>' + done + '</b>/' + CHAPTERS.length + '</span><span>오늘 <b>' + fmtDur(today) + '</b></span><span>총 <b>' + fmtDur(H.g.tt) + '</b></span></div></div>' +
       '</div></section>' +
       '<details class="guide"><summary>이렇게 쓰세요</summary><ol>' +
         '<li><b>번호가 앞일수록 BJT 핵심</b>이에요. 시간이 모자라면 앞에서부터.</li>' +
         (LTOTAL ? '<li><b>N3 · N2</b>: JLPT N3·N2 단어(기본 제외)를 일본어에서 실제로 자주 쓰이는 순서대로 500개씩(대화·자막·웹·책·잡지·신문을 섞어서 셈). 표시의 <b>S·A·B·C</b>는 사용 빈도 등급이고 N3·N2가 같은 기준이에요: 100만 낱말에 S 50번 이상 · A 20번 이상 · B 10번 이상 · C 그보다 적음. BJT·기본과 겹치는 단어는 같은 카드라 기록이 같이 쌓여요.</li>' : '') +
+        (XTOTAL ? '<li><b>JPT</b>: JPT에 잘 나오는 말 ' + XTOTAL.toLocaleString() + '개를 등급이 높은 순서로. 표시의 <b>JPT S·A·B·C</b>는 출제 등급이에요(기출에 자주 나오거나 문제의 답을 가르는 말일수록 높아요). 하루 분량 묶음(250개, 뒤쪽은 145개)마다 50개씩 늘려 가며 회독해요. 다른 칸과 겹치는 단어는 같은 카드라 기록이 같이 쌓여요.</li>' : '') +
         (BTOTAL ? '<li><b>0부 · 기본</b>: N5·N4 기초 단어(' + BTOTAL + '개). BJT 단어와 겹치는 단어는 같은 카드라 기록이 같이 쌓여요. 예문 아래 ‘단어’ 풀이와 같이 보세요.</li>' : '') +
         '<li><b>회독 장</b>: 第1章부터 차례대로. 250개 묶음 안에서 50개씩 늘려 가며 앞 단어를 계속 다시 봐요. 500개마다 총정리 장이 있어요.</li>' +
         '<li>카드마다 <b>알고있음</b> / <b>모르겠음</b>. 모르는 단어는 장 끝에 다 맞힐 때까지 반복. 위쪽 <b>소리</b> 버튼을 켜면 글자 없이 발음만 듣고 맞혀요(청해 연습).</li>' +
@@ -1611,7 +1711,7 @@ function renderHome() {
         '<li>중간에 닫아도 자동 저장. 장 카드의 <b>↺</b>로 그 장을 처음부터 다시.</li>' +
       '</ol></details>' +
       '<div class="sync ' + Sync.state + '"><i></i><span>' + syncTxt + '</span></div>' +
-      '<p class="ver">앱 버전 ' + BUILD + ' · 단어 ' + TOTAL.toLocaleString() + '개' + (BTOTAL ? ' + 기본 ' + BTOTAL + '개' : '') + (LTOTAL ? ' + N3·N2 ' + LTOTAL + '개' : '') + '</p>' +
+      '<p class="ver">앱 버전 ' + BUILD + ' · 단어 ' + TOTAL.toLocaleString() + '개' + (BTOTAL ? ' + 기본 ' + BTOTAL + '개' : '') + (LTOTAL ? ' + N3·N2 ' + LTOTAL + '개' : '') + (XTOTAL ? ' + JPT ' + XTOTAL.toLocaleString() + '개' : '') + '</p>' +
     '</div></div>';
   { const sc = V.home.querySelector('.scroll'); if (sc) { if (SCR.home) sc.scrollTop = SCR.home; sc.addEventListener('scroll', () => { SCR.home = sc.scrollTop; }, {passive: true}); } }
 }
@@ -1667,6 +1767,15 @@ function lvHTML(L) {
   return bigFoldHTML('L' + L, 'grp-lv', 'N' + L + ' 단어', 'N' + L + ' 1–' + T, 'JLPT N' + L + ' 단어(기본 제외) · 중요한 것부터 — 앞 1,000개가 핵심 · BJT·기본과 겹치는 건 같은 카드 · 250개씩 50개 단위로 쌓아 가며 회독', cs,
     p => ({key: 'l' + L + '_' + p, title: 'N' + L + ' ' + (p + 1) + '부', range: 'N' + L + ' ' + (p * 500 + 1) + '–' + Math.min(T, p * 500 + 500)}), 'N' + L + ' 전체 총정리');
 }
+/* 12/1 JPT 창: 기본 바로 아래. 묶음이 없으면 안 보이고, 열쇠가 없으면 한 줄만 */
+function jxHTML() {
+  if (JX.state === 'none') return '';
+  if (JX.state !== 'open') return '<section class="grp grp-jx"><div class="jx-lock"><b>JPT 단어</b><span>' + (JX.state === 'bad' ? '열쇠가 맞지 않아요 · 받은 열쇠 주소를 이 브라우저에서 다시 한 번 열어 주세요' : '잠겨 있어요 · 받은 열쇠 주소를 이 브라우저에서 한 번 열면 풀려요') + '</span></div></section>';
+  const cs = CHAPTERS.filter(c => c.jx);
+  if (!cs.length) return '';
+  return bigFoldHTML('X', 'grp-jx', 'JPT 단어', 'JPT 1–' + XTOTAL, 'JPT에 잘 나오는 말부터(등급 S → C) · 다른 칸과 겹치는 건 같은 카드 · 하루 분량 묶음 안에서 50개 단위로 쌓아 가며 회독', cs,
+    p => ({key: 'x' + p, title: 'JPT ' + (p + 1) + '부', range: 'JPT ' + jxPartA(p) + '–' + Math.min(XTOTAL, jxPartB(p))}), 'JPT 전체 총정리');
+}
 function basicHTML() {
   if (!BTOTAL) return '';
   const cs = CHAPTERS.filter(c => c.basic);
@@ -1674,7 +1783,7 @@ function basicHTML() {
     p => ({key: 'b' + p, title: '기본 ' + (p + 1), range: '기본 ' + (p * 500 + 1) + '–' + Math.min(BTOTAL, p * 500 + 500)}), '기본 전체 총정리');
 }
 function partsHTML() {
-  const cs = CHAPTERS.filter(c => !c.basic && !c.lv);
+  const cs = CHAPTERS.filter(c => !c.basic && !c.lv && !c.jx);
   if (!cs.length) return '';
   const lab = ['핵심', '중요', '확장', '보충', '보충', '보충', '보충', '보충'];
   return bigFoldHTML('P', 'grp-main', 'BJT 단어', 'No.1–' + TOTAL, '번호가 앞일수록 BJT 핵심 · 250개씩 50개 단위로 쌓아 가며 회독 · 500개마다 총정리', cs,
@@ -2209,10 +2318,10 @@ const SK_N = 6;
 function relBjt(w, inSheet) {
   if (!w) return true;
   if (!inSheet && ctx && view === 'study' && ui.id === w.id) {
-    if (ctx.kind === 'ch') { const ch = CHAPTERS[ctx.i]; return !!ch && !ch.basic && !ch.lv; }
+    if (ctx.kind === 'ch') { const ch = CHAPTERS[ctx.i]; return !!ch && !ch.basic && !ch.lv && !ch.jx; }
     if (ctx.kind === 'weak' && ctx.g) return /^p\d+$/.test(ctx.g);
   }
-  return NO.has(w.id) && !BNO.has(w.id) && !LNO.has(w.id);
+  return NO.has(w.id) && !BNO.has(w.id) && !LNO.has(w.id) && !XNO.has(w.id);
 }
 function relIds(c, skip, w, inSheet) {
   const ids = K[c].u.filter(id => byId.has(id) && !skip.has(id));
@@ -2223,8 +2332,8 @@ function relIds(c, skip, w, inSheet) {
     const rest = ids.filter(id => !NO.has(id) && !an.has(id)).sort((a, b) => (seen(b) - seen(a)) || (jptNo(a) - jptNo(b)));
     return anchor.concat(main, rest);
   }
-  const jpt = ids.filter(id => !an.has(id) && (BNO.has(id) || LNO.has(id))).sort((a, b) => (seen(b) - seen(a)) || (jptNo(a) - jptNo(b)));
-  const bj = ids.filter(id => !an.has(id) && !BNO.has(id) && !LNO.has(id)).sort((a, b) => (seen(b) - seen(a)) || (jptNo(a) - jptNo(b)));
+  const jpt = ids.filter(id => !an.has(id) && (BNO.has(id) || LNO.has(id) || XNO.has(id))).sort((a, b) => (seen(b) - seen(a)) || (jptNo(a) - jptNo(b)));
+  const bj = ids.filter(id => !an.has(id) && !BNO.has(id) && !LNO.has(id) && !XNO.has(id)).sort((a, b) => (seen(b) - seen(a)) || (jptNo(a) - jptNo(b)));
   return anchor.concat(jpt, bj);
 }
 const shortM = m => { let t = String(m || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); if (!t) t = String(m || ''); return t.length > 16 ? t.slice(0, 15) + '…' : t; };
@@ -2373,8 +2482,8 @@ function renderSummary(r, info) {
   if (info.kind === 'ch') {
     const c = CHAPTERS[info.i];
     rows = '<dt>장</dt><dd>' + chName(info.i) + ' · ' + chRange(c) + '</dd><dt>회독</dt><dd>' + info.pass + '회독 완료</dd>';
-    const nx0 = CHAPTERS[info.i + 1], nx = nx0 && !!nx0.basic === !!c.basic && (nx0.lv || 0) === (c.lv || 0) ? nx0 : null;
-    if (c.kind === 'all') guide = (c.lv ? 'N' + c.lv + ' ' + (c.core ? '앞 1,000' : LORDER[c.lv].length) : c.basic ? '기본 ' + BTOTAL : TOTAL) + '개 전체 회독 완료. 시험까지 약점 복습 + 이 장 반복으로 굳히세요.';
+    const nx0 = CHAPTERS[info.i + 1], nx = nx0 && !!nx0.basic === !!c.basic && (nx0.lv || 0) === (c.lv || 0) && !!nx0.jx === !!c.jx ? nx0 : null;
+    if (c.kind === 'all') guide = (c.jx ? 'JPT ' + XTOTAL : c.lv ? 'N' + c.lv + ' ' + (c.core ? '앞 1,000' : LORDER[c.lv].length) : c.basic ? '기본 ' + BTOTAL : TOTAL) + '개 전체 회독 완료. 시험까지 약점 복습 + 이 장 반복으로 굳히세요.';
     else if (c.kind === 'review') guide = chRange(c) + ' 총정리 완료. ' + (nx ? '다음은 ' + chName(nx.i) + '(' + chRange(nx) + ').' : '');
     else if (nx && nx.a !== c.a) guide = chRange(c) + ' 묶음 완성. 다음 묶음으로 — ' + chName(nx.i) + '.';
     else guide = '잊기 전에 바로 다음 장으로 — 방금 본 단어도 다시 나와요.';
@@ -2396,10 +2505,10 @@ function renderSummary(r, info) {
 }
 
 /* ================= 약점 단어 ================= */
-function rowHTML(id, withDel, pick) {
+function rowHTML(id, withDel, pick, jx) {
   const w = byId.get(id), x = H.w[id], st = stOf(id);
   const on = pick && B.wpick.has(id);
-  return '<li' + (pick ? ' class="pk' + (on ? ' on' : '') + '"' : '') + '><button class="row" data-act="' + (pick ? 'wpick' : 'row') + '" data-id="' + id + '"' + (pick ? ' aria-pressed="' + on + '"' : '') + '><span class="num">' + (pick ? '<i class="ck"></i>' : rowNum(id)) + '</span>' +
+  return '<li' + (pick ? ' class="pk' + (on ? ' on' : '') + '"' : '') + '><button class="row" data-act="' + (pick ? 'wpick' : 'row') + '" data-id="' + id + '"' + (pick ? ' aria-pressed="' + on + '"' : '') + '><span class="num">' + (pick ? '<i class="ck"></i>' : rowNum(id, jx)) + '</span>' +
     '<span class="rw"><span class="w" lang="ja">' + esc(w.w) + '</span>' + (w.r !== w.w ? '<span class="r" lang="ja">' + esc(w.r) + '</span>' : '') + '</span>' +
     '<span class="rm">' + mixJa(w.m) + '</span><span class="rd">' + (x && x.m ? '<span class="miss">×' + x.m + '</span>' : '') + '<i class="dot st-' + st + '" title="' + ST_NAME[st] + '"></i></span></button>' +
     (withDel && !pick ? '<button class="del" data-act="wdel" data-id="' + id + '" aria-label="' + esc(w.w) + ' 약점에서 삭제">삭제</button>' : '') + '</li>';
@@ -2447,7 +2556,7 @@ function renderWeak() {
     '<div class="scroll"><div class="wrap">' + tools +
       (sel ? '<p class="note" style="margin:4px 0 12px">뺄 단어를 눌러서 고르세요.</p>'
            : '<p class="note" style="margin:4px 0 12px">장을 넘나들며 합쳐서 ' + S.wkN + '번 이상 ‘모르겠음’ 누른 단어와 ★로 넣은 단어가 모여요. 많이 틀린 순이고, 카드 복습도 이 순서예요. 다 외운 단어는 ‘삭제’(다시 ' + S.wkN + '번 틀리면 돌아와요).</p>') +
-      (ids.length ? '<ul class="list' + (B.wmask ? ' masked' : '') + (sel ? ' picking' : '') + '" id="wlist">' + ids.map(id => rowHTML(id, true, sel)).join('') + '</ul>' : '<p class="empty-note">아직 없어요. 회독하다가 ' + S.wkN + '번 이상 모르겠음 누른 단어가 여기에 쌓여요.</p>') +
+      (ids.length ? '<ul class="list' + (B.wmask ? ' masked' : '') + (sel ? ' picking' : '') + '" id="wlist">' + ids.map(id => rowHTML(id, true, sel, /^x\d+$/.test(g))).join('') + '</ul>' : '<p class="empty-note">아직 없어요. 회독하다가 ' + S.wkN + '번 이상 모르겠음 누른 단어가 여기에 쌓여요.</p>') +
     '</div></div>';
   const sc2 = V.weak.querySelector('.scroll'); if (sc2 && top) sc2.scrollTop = top;
 }
@@ -2463,7 +2572,7 @@ function renderBrowse() {
     '<div class="scroll" id="bsc"><div class="wrap">' +
       '<div class="filters">' +
         '<input class="search" id="bq" type="search" placeholder="한자 · 읽기 · 뜻으로 찾기" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(B.q) + '">' +
-        '<div class="frow">' + seg('tier', [['all', '전체'], ['S', 'S'], ['A', 'A'], ['B', 'B']].concat(BTOTAL ? [['K', '기본']] : [], LORDER[3].length ? [['N3', 'N3']] : [], LORDER[2].length ? [['N2', 'N2']] : [])) + seg('st', [['all', '전체'], ['new', '안 봄'], ['ng', '모름'], ['ok', '앎'], ['weak', '약점']]) + '</div>' +
+        '<div class="frow">' + seg('tier', [['all', '전체'], ['S', 'S'], ['A', 'A'], ['B', 'B']].concat(BTOTAL ? [['K', '기본']] : [], LORDER[3].length ? [['N3', 'N3']] : [], LORDER[2].length ? [['N2', 'N2']] : [], XTOTAL ? [['JX', 'JPT']] : [])) + seg('st', [['all', '전체'], ['new', '안 봄'], ['ng', '모름'], ['ok', '앎'], ['weak', '약점']]) + '</div>' +
         '<div class="cats">' + [['all', '모든 분야']].concat(CATS).map(([k, t]) => '<button class="chip" data-act="bf" data-grp="cat" data-v="' + k + '" aria-pressed="' + (B.cat === k) + '">' + t + '</button>').join('') + '</div>' +
       '</div><div class="list-meta" id="bmeta"></div><ul class="list' + (B.mask ? ' masked' : '') + '" id="blist"></ul>' +
     '</div></div>';
@@ -2475,7 +2584,7 @@ function renderList() {
   const rows = [];
   for (const id of ALL_IDS) {
     const w = byId.get(id);
-    if (B.tier !== 'all' && (B.tier === 'K' ? !BNO.has(id) : B.tier === 'N3' || B.tier === 'N2' ? !(LNO.has(id) && 'N' + LNO.get(id).L === B.tier) : !(NO.has(id) && w.t === B.tier))) continue;
+    if (B.tier !== 'all' && (B.tier === 'JX' ? !XNO.has(id) : B.tier === 'K' ? !BNO.has(id) : B.tier === 'N3' || B.tier === 'N2' ? !(LNO.has(id) && 'N' + LNO.get(id).L === B.tier) : !(NO.has(id) && w.t === B.tier))) continue;
     if (B.cat !== 'all' && w.c !== B.cat) continue;
     if (B.st !== 'all' && stOf(id) !== B.st) continue;
     if (q && !(w.w.includes(q) || w.r.includes(q) || toHira(w.r).includes(qh) || w.m.includes(q) || (w.ko && w.ko.includes(q)) || (w.y && w.y.includes(q)))) continue;
@@ -2508,7 +2617,7 @@ function renderChList(i) {
   const ng = c.ids.filter(id => stOf(id) === 'ng').length, wk = c.ids.filter(isWeak).length;
   openSheet(chName(i) + ' · ' + chRange(c),
     '<div class="sheet-tools"><button class="tb" data-act="smask" aria-pressed="' + B.smask + '">뜻 가리기</button><span class="note">' + c.ids.length + '개 · 모름 ' + ng + ' · 약점 ' + wk + (ch && ch.n ? ' · ' + ch.n + '회 완료' : '') + '</span></div>' +
-    '<ul class="list' + (B.smask ? ' masked' : '') + '" id="slist">' + c.ids.map(id => rowHTML(id, false)).join('') + '</ul>' +
+    '<ul class="list' + (B.smask ? ' masked' : '') + '" id="slist">' + c.ids.map(id => rowHTML(id, false, false, !!c.jx)).join('') + '</ul>' +
     '<div class="danger-zone"><button class="btn danger" data-act="chReset" data-i="' + i + '">이 장 기록 초기화</button><p class="note" style="margin-top:8px">회독 수·진행 상태만 지워요. 단어별 기록과 약점은 그대로.</p></div>');
 }
 function openSettings() { const sb = $('#sheet-body'), tt = $('#sheet-title'); const keep = sheetOpen && sb && tt && tt.textContent === '설정' ? sb.scrollTop : 0; openSettings0(); if (keep) { const b = $('#sheet-body'); if (b) b.scrollTop = keep; } }
@@ -2810,7 +2919,7 @@ if (IS_PWA) {
   }
   try { if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(p => { if (!p && navigator.storage.persist) return navigator.storage.persist(); }).catch(() => {}); } catch (e) {}
 }
-window.__t = {get ui() { return ui; }, CHAPTERS, AUD, AMEM, AV, AVH, audioPrune, storyHTML, kpHTML, explainHTML, KC, KZO, KZCH, kzBodyHTML, kzRun, kzAUrl, kzRepKey, kzRdKey, kzSayText, get kui() { return kui; }, get KZ() { return KZ; }, get sheetStack() { return sheetStack; }, getRun, isWeak, get S() { return S; }, get H() { return H; }};
+window.__t = {get ui() { return ui; }, JX, XORDER, XNO, XCH, genJxChapters, tagsHTML, PARTS, CHAPTERS, AUD, AMEM, AV, AVH, audioPrune, storyHTML, kpHTML, explainHTML, KC, KZO, KZCH, kzBodyHTML, kzRun, kzAUrl, kzRepKey, kzRdKey, kzSayText, get kui() { return kui; }, get KZ() { return KZ; }, get sheetStack() { return sheetStack; }, getRun, isWeak, get S() { return S; }, get H() { return H; }};
 })();
 </script>
 

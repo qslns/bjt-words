@@ -15,8 +15,8 @@ import fugashi
 WORK = '/home/claude/work'
 E_DIR = WORK + '/expansion'
 TIERS = {'S', 'A', 'B', 'K'}
-CATS = set('org mtg sch tel doc deal money sales graph hr trouble verb formal kata keigo it gen'.split())
-SCENES = set('tel mtg talk visit biz graph doc mail notice report news'.split())
+CATS = set('org mtg sch tel doc deal money sales graph hr trouble verb formal kata keigo it gen j1 j2 jv jc ja jd jo jg ji jp'.split())   # 12/1 j*: JPT 창 새 카드
+SCENES = set('tel mtg talk visit biz graph doc mail notice report news p1 p2 p3 p4 p7 p8'.split())   # 12/1 p*: JPT 창 새 카드(사진 묘사·질의응답·회화·설명문·독해 문장·지문)
 NO_GLOSS = set('する いる この なる ある こと おる ござる そう よう その 私 いい よる 知る くる いう うち もの いつ ところ それ これ ほう なに 為る 居る 有る 成る 言う 来る 良い 事 物 内 所 方 何 御座る 御'.split())
 COUNTERS = set('円 割 度 階 週間 か月 ヶ月 カ月 個 人 名 社 件 台 枚 冊 本 回 倍 歳 才 時 時間 分 秒 日 月 年 年間 日間 号 位 点 品 種 代 期 泊 着 軒 杯 匹 店 店舗 部 課 箱 通 便 個所 か所 箇所 カ所 ケ所 番 番目 次 名様 人分 円台 本目 年度 月末 日目 階建て 万 億 千 百 兆 キロ メートル グラム パーセント 時半 分間 年代 ドル ユーロ ウォン 元 字 行 ページ 枚目 回目 週 週目 週末 期目'.split())
 KO_ALT = {'糖': {'탕'}, '茶': {'차', '다'}, '激': {'극'}, '難': {'란'}, '回': {'횟'}, '率': {'솔'},

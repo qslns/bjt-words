@@ -58,7 +58,8 @@ let oldKeys;
   ok(k.nl.length > 60 && JSON.stringify(k.nl) === JSON.stringify(oldKeys.nl), '기본·BJT 장 키 ' + k.nl.length + '개 전부 그대로(진도 유지)');
   ok(k.kz.length > 0 && JSON.stringify(k.kz) === JSON.stringify(oldKeys.kz) && k.kzo === oldKeys.kzo, '한자 칸 순서·장 키 ' + k.kz.length + '개 그대로');
   ok(JSON.stringify(k.names) === JSON.stringify(oldKeys.names), 'N3·N2 장 짜임(범위·종류) ' + k.names.length + '개 그대로');
-  ok(k.l.length === oldKeys.l.length && k.l.every(x => !oldKeys.l.includes(x)), 'N3·N2 장 키는 전부 새로(순서가 바뀌었으므로 장 진도는 새로 시작)');
+  if (process.env.SAME_LV === '1') ok(JSON.stringify(k.l) === JSON.stringify(oldKeys.l), 'N3·N2 장 키 ' + k.l.length + '개 그대로(11/29 순서가 이미 배포된 뒤)');   /* 12/1: 비교 대상(OLD)이 이미 새 순서일 때 */
+  else ok(k.l.length === oldKeys.l.length && k.l.every(x => !oldKeys.l.includes(x)), 'N3·N2 장 키는 전부 새로(순서가 바뀌었으므로 장 진도는 새로 시작)');
   ok(k.n3.join() === lv(3).map(w => w.id).join() && k.n2.join() === lv(2).map(w => w.id).join(), '앱 안 N3·N2 순서 = 자료의 jn 순서');
 
   // ---------- 3. 카드 배지 ----------

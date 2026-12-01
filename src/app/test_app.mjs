@@ -869,11 +869,11 @@ const kzChapters = () => { if (!KZG) return genChapters(KZSRC.length); const lis
     await page.waitForSelector('#v-home details[data-g="kz"]', { state: 'attached' }); await page.waitForTimeout(200);
     const m = await page.evaluate(() => { const sc = document.querySelector('#v-home .scroll'), kz = document.querySelector('#v-home details[data-g="kz"]');
       const hc = document.querySelector('#v-home .hint-card');
-      return { sh: sc.scrollHeight, ch: sc.clientHeight, kzb: Math.round(kz.getBoundingClientRect().bottom), hh: hc ? Math.round(hc.getBoundingClientRect().height) + 22 : 0, hint: !!hc, big: [...document.querySelectorAll('#v-home .home > section > details.gf')].map(d => d.dataset.g).join(',') }; });
+      return { sh: sc.scrollHeight, ch: sc.clientHeight, kzb: Math.round(kz.getBoundingClientRect().bottom), hh: hc ? Math.round(hc.getBoundingClientRect().height) + 22 : 0, hint: !!hc, jx: (() => { const x = document.querySelector('#v-home section.grp-jx'); if (!x) return 0; const nx = x.nextElementSibling; return Math.round(nx ? nx.getBoundingClientRect().top - x.getBoundingClientRect().top : x.getBoundingClientRect().height); })(), big: [...document.querySelectorAll('#v-home .home > section > details.gf')].map(d => d.dataset.g).join(',') }; });
     const sb = await shownBooks(page);
     ok(m.big === ['B', 'P'].concat(LVL().map(L => 'L' + L), ['kz']).join(',') && sb.length === 0, `${vp.width}: closed home = big folds (${m.big}), no chapter book showing (${sb.length})`);
     if (vp.width === 820) ok(m.sh - m.hh <= m.ch + 1, `820x1180: closed home fits one screen once the one-time install hint is closed (${m.sh} − hint ${m.hh} ≤ ${m.ch}px)`);   /* 11/14 N2 1부: 큰 접기 5개(B·P·L3·L2·kz) — 설치 안내가 떠 있으면 29px 넘침, 가로 시험과 같은 기준 */
-    else ok(m.kzb - m.hh <= vp.height, `1180x820: all big folds on the first screen once the one-time install hint is closed (kanji fold bottom ${m.kzb} − hint ${m.hh} ≤ ${vp.height})`);   /* 11/14: 큰 접기 4~5개 — 설치 안내(한 번 닫으면 안 나옴)는 빼고 잼 */
+    else ok(m.kzb - m.hh - m.jx <= vp.height, `1180x820: all big folds on the first screen once the one-time install hint is closed (kanji fold bottom ${m.kzb} − hint ${m.hh} − JPT 줄 ${m.jx} ≤ ${vp.height})`);   /* 12/1: 사용자 요청으로 기본 아래 JPT 창이 한 줄 더 생김 → 그 높이만큼은 뺌 */   /* 11/14: 큰 접기 4~5개 — 설치 안내(한 번 닫으면 안 나옴)는 빼고 잼 */
     await page.screenshot({ path: `/home/claude/work/app/shot_home1113_closed_${vp.width}.png` });
     ok(errs.length === 0, `no console errors (closed home ${vp.width}): ` + errs.join(' | '));
     await ctx.close();
