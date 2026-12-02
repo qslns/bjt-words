@@ -16,7 +16,7 @@ for f in files:
     try: s = open(p, encoding='utf-8').read()
     except Exception: continue
     if key in s: bad.append('열쇠가 들어 있음: ' + f)
-    if '"jx":1' in s or '"jxp"' in s: bad.append('풀린 묶음 표시: ' + f)
+    if ('"jx":1' in s or '"jxp"' in s) and not re.search(r'\.(py|mjs|js|sh|md)$', f) or (f in ('index.html', 'sw.js') and ('"jx":1' in s or '"jxp"' in s)): bad.append('풀린 묶음 표시: ' + f)   # 12/2: 검사 코드 자체(이 파일·make.py·test_1201.mjs)는 표시 글자를 담고 있어 뺌 — 자료 파일과 index.html·sw.js만
     if f in ('index.html',) and re.search(r'"id":3\d{4}\b', s): bad.append('id 30000대 카드가 평문으로: ' + f)
 d = json.load(open(R + '/src/build/data_app.json', encoding='utf-8'))
 if any(w['id'] >= 30000 for w in d['words']): bad.append('src/build/data_app.json에 id 30000 이상')
