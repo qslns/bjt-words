@@ -12,6 +12,8 @@ const LNOT = new Map(); [3, 2].forEach(L => data.words.filter(w => w.jl === L &&
 const jptNoT = id => { const w = byId.get(id); return w.bn != null ? w.bn : LNOT.has(id) ? 2000 + (LNOT.get(id).L === 3 ? 0 : 2000) + LNOT.get(id).n : 9000 + (w.ord || 0); };
 /* 11/14 N3·N2 칸(데이터에 jl·jn이 있으면) — genChapters는 아래에서 정의되므로 함수로 */
 const LVL = () => [3, 2].filter(L => data.words.some(w => w.jl === L));
+/* 12/10 분카 칸: BKD(분카 묶음)가 있으면 홈 맨 위에 큰 접기 BK 하나 + 장 ceil(N/50)개 */
+const BKD = process.env.BKD ? JSON.parse(fs.readFileSync(process.env.BKD, 'utf8')) : null, BKN = BKD ? BKD.order.length : 0, BKCH = BKN ? Math.ceil(BKN / 50) : 0;
 const LVN = L => data.words.filter(w => w.jl === L).length;
 const LVCH = () => LVL().reduce((t, L) => t + genChapters(LVN(L)).length + (LVN(L) > 1000 ? 1 : 0), 0);   /* 11/16: 1,000을 넘으면 '앞 1,000 총정리' 한 장 더 */
 const LVF = () => LVL().reduce((t, L) => t + 1 + Math.ceil(LVN(L) / 500), 0);
@@ -48,7 +50,7 @@ const H0 = w => ({ ch: {}, w: w || {}, wr: null, wru: 0, g: { tt: 0, d: {} }, lt
   ok((await page.textContent('#v-home .wk-top')).includes('0개') && (await page.textContent('#v-home .wk-top')).includes('5번'), 'weak block empty state mentions 5');
   ok(await page.locator('#v-home .wk-top [data-act="weakNew"][disabled]').count() === 1, 'weak review disabled when empty');
   const books = await page.locator('#v-home .grp:not(.grp-basic):not(.grp-kz) .book').count();
-  ok(books === Math.ceil(ORDER.length / 500) * 11 + 1 + LVCH(), 'home renders chapters: ' + books + ' (N3·N2 장 ' + LVCH() + ' 포함)');
+  ok(books === Math.ceil(ORDER.length / 500) * 11 + 1 + LVCH() + BKCH, 'home renders chapters: ' + books + ' (N3·N2 장 ' + LVCH() + ' · 분카 장 ' + BKCH + ' 포함)');
   const bbooks = await page.locator('#v-home .grp-basic .book').count();
   ok(bbooks === genChapters(BORDER.length).length, 'home renders basic chapters: ' + bbooks);
   ok((await page.textContent('#v-home .ver')).includes(ORDER.length.toLocaleString()) && (await page.textContent('#v-home .ver')).includes('기본 ' + BORDER.length), 'version line shows word count');
@@ -180,7 +182,7 @@ const H0 = w => ({ ch: {}, w: w || {}, wr: null, wru: 0, g: { tt: 0, d: {} }, lt
   ok((await page.textContent('#v-home .grp-basic .grp-h')).includes('0부 · 기본'), 'home shows 0부 · 기본');
   const hk = await page.evaluate(() => [...document.querySelector('#v-home .home').children].map(e => e.className));
   ok(hk.indexOf('grp grp-basic') > hk.indexOf('resume') && hk.indexOf('grp grp-basic') < hk.indexOf('grp grp-main'), 'basic fold sits above the BJT 단어 fold: ' + hk.slice(0, 6).join(','));   /* 11/13: '1부' → 큰 접기 'BJT 단어'(grp-main) */
-  ok((await page.textContent('#v-home .resume')).includes('基本1章'), 'next suggestion is 基本1章');
+  ok((await page.textContent('#v-home .resume')).includes(BKN ? '분카·1章' : '基本1章'), 'next suggestion is ' + (BKN ? '분카·1章 (12/10: 분카 칸이 맨 위)' : '基本1章'));
   ok((await page.textContent('#v-home .wk-top b')).includes('1개'), 'pinned basic word counts as weak');
   const bi = await page.getAttribute('#v-home .grp-basic .book >> nth=0', 'data-i');
   await vis(page, '#v-home .grp-basic .book').first().click(); await page.waitForSelector('#v-study .cf-word'); await page.waitForTimeout(350);
@@ -363,7 +365,7 @@ for (const vp of [{ width: 1180, height: 820 }, { width: 390, height: 844 }, { w
   const { ctx, page, errs } = await newPage({ width: 1180, height: 820 });
   await page.waitForSelector('#v-home details.gf', { state: 'attached' });
   /* 11/13 홈 정리: 큰 접기 3개(기본 B · BJT 단어 P · 한자 kz) + 큰 접기 안 500개 묶음 접기(b0… · p0…). 총정리 카드도 큰 접기 안 → 접힌 홈엔 장 카드 0 */
-  const nFold = 3 + Math.ceil(BORDER.length / 500) + Math.ceil(ORDER.length / 500) + LVF();   /* 11/14 N3·N2 칸: 큰 접기 L3·L2 + 500개 묶음 */
+  const nFold = 3 + Math.ceil(BORDER.length / 500) + Math.ceil(ORDER.length / 500) + LVF() + (BKN ? 1 : 0);   /* 11/14 N3·N2 칸: 큰 접기 L3·L2 + 500개 묶음 */
   ok(await page.locator('#v-home details.gf').count() === nFold, 'home has ' + nFold + ' folding groups (3 big + 500-word folds inside)');
   ok(await page.locator('#v-home details.gf[open]').count() === 0, 'all groups folded by default');
   ok(await page.locator('#v-home .book >> visible=true').count() === 0, 'no chapter book visible when folded (총정리 cards are inside the big folds)');
@@ -619,7 +621,8 @@ const kzChapters = () => { if (!KZG) return genChapters(KZSRC.length); const lis
   const okR1 = await page.locator('#v-kz [data-act="kzOk"]').boundingBox();
   await vis(page, '#v-kz [data-act="kzExplain"]').click(); await page.waitForTimeout(380);
   const rv = await page.evaluate(() => ({ card: document.querySelectorAll('#v-kz .kz-card').length, words: document.querySelectorAll('#v-kz .kzu-ws .sk-w').length, acts: [...document.querySelectorAll('#v-kz .abar-in > *')].map(b => b.dataset.act || b.className).join(','), html: document.getElementById('v-kz').innerHTML, kc: !!__t.KC[__t.kui.c] }));
-  ok(rv.card === 1 && rv.words === [...new Set(kd.u)].filter(i => byId.has(i)).length && !/undefined|NaN/.test(rv.html), '해설 = kanji card with its ' + rv.words + ' words');
+  const kdu = [...new Set(kd.u.concat(BKD ? BKD.cards.filter(c => (c.kj || []).includes(k0)).map(c => c.id) : []))].filter(i => byId.has(i) || (BKD && BKD.cards.some(c => c.id === i)));   /* 12/10: 분카 새 카드도 그 한자의 단어 목록에 붙음 */
+  ok(rv.card === 1 && rv.words === kdu.length && !/undefined|NaN/.test(rv.html), '해설 = kanji card with its ' + rv.words + ' words');
   ok(rv.acts === (rv.kc ? 'kzSay,kzNg,kzOk' : 'ab-gap,kzNg,kzOk'), 'explain bar: ' + (rv.kc ? '[발음][모르겠음][알고있음] (10/20 한자 소리)' : '[빈 자리][모르겠음][알고있음] (그림 카드 없는 한자 — 대표 소리 없음, 발음 자리는 비워 버튼 자리 고정, 11/14 K1)') + ': ' + rv.acts);
   const okR2 = await page.locator('#v-kz [data-act="kzOk"]').boundingBox();
   ok(Math.abs(okR1.x - okR2.x) < 1 && Math.abs(okR1.width - okR2.width) < 1 && Math.abs(okR1.y - okR2.y) < 1, '알고있음 stays in the same place after 해설');
@@ -869,11 +872,11 @@ const kzChapters = () => { if (!KZG) return genChapters(KZSRC.length); const lis
     await page.waitForSelector('#v-home details[data-g="kz"]', { state: 'attached' }); await page.waitForTimeout(200);
     const m = await page.evaluate(() => { const sc = document.querySelector('#v-home .scroll'), kz = document.querySelector('#v-home details[data-g="kz"]');
       const hc = document.querySelector('#v-home .hint-card');
-      return { sh: sc.scrollHeight, ch: sc.clientHeight, kzb: Math.round(kz.getBoundingClientRect().bottom), hh: hc ? Math.round(hc.getBoundingClientRect().height) + 22 : 0, hint: !!hc, jx: (() => { const x = document.querySelector('#v-home section.grp-jx'); if (!x) return 0; const nx = x.nextElementSibling; return Math.round(nx ? nx.getBoundingClientRect().top - x.getBoundingClientRect().top : x.getBoundingClientRect().height); })(), big: [...document.querySelectorAll('#v-home .home > section > details.gf')].map(d => d.dataset.g).join(',') }; });
+      return { sh: sc.scrollHeight, ch: sc.clientHeight, kzb: Math.round(kz.getBoundingClientRect().bottom), hh: hc ? Math.round(hc.getBoundingClientRect().height) + 22 : 0, hint: !!hc, jx: (() => { const x = document.querySelector('#v-home section.grp-jx'); if (!x) return 0; const nx = x.nextElementSibling; return Math.round(nx ? nx.getBoundingClientRect().top - x.getBoundingClientRect().top : x.getBoundingClientRect().height); })(), bk: (() => { const x = document.querySelector('#v-home section.grp-bk'); if (!x) return 0; const nx = x.nextElementSibling; return Math.round(nx ? nx.getBoundingClientRect().top - x.getBoundingClientRect().top : x.getBoundingClientRect().height); })(), big: [...document.querySelectorAll('#v-home .home > section > details.gf')].map(d => d.dataset.g).join(',') }; });
     const sb = await shownBooks(page);
-    ok(m.big === ['B', 'P'].concat(LVL().map(L => 'L' + L), ['kz']).join(',') && sb.length === 0, `${vp.width}: closed home = big folds (${m.big}), no chapter book showing (${sb.length})`);
-    if (vp.width === 820) ok(m.sh - m.hh <= m.ch + 1, `820x1180: closed home fits one screen once the one-time install hint is closed (${m.sh} − hint ${m.hh} ≤ ${m.ch}px)`);   /* 11/14 N2 1부: 큰 접기 5개(B·P·L3·L2·kz) — 설치 안내가 떠 있으면 29px 넘침, 가로 시험과 같은 기준 */
-    else ok(m.kzb - m.hh - m.jx <= vp.height, `1180x820: all big folds on the first screen once the one-time install hint is closed (kanji fold bottom ${m.kzb} − hint ${m.hh} − JPT 줄 ${m.jx} ≤ ${vp.height})`);   /* 12/1: 사용자 요청으로 기본 아래 JPT 창이 한 줄 더 생김 → 그 높이만큼은 뺌 */   /* 11/14: 큰 접기 4~5개 — 설치 안내(한 번 닫으면 안 나옴)는 빼고 잼 */
+    ok(m.big === (BKN ? ['BK'] : []).concat(['B', 'P'], LVL().map(L => 'L' + L), ['kz']).join(',') && sb.length === 0, `${vp.width}: closed home = big folds (${m.big}), no chapter book showing (${sb.length})`);
+    if (vp.width === 820) ok(m.sh - m.hh - m.bk <= m.ch + 1, `820x1180: closed home fits one screen once the one-time install hint is closed (${m.sh} − hint ${m.hh} − 분카 줄 ${m.bk} ≤ ${m.ch}px)`);   /* 12/10: 사용자 요청으로 맨 위에 분카 칸이 한 줄 더 생김 → 그 높이만큼은 뺌 */   /* 11/14 N2 1부: 큰 접기 5개(B·P·L3·L2·kz) — 설치 안내가 떠 있으면 29px 넘침, 가로 시험과 같은 기준 */
+    else ok(m.kzb - m.hh - m.jx - m.bk <= vp.height, `1180x820: all big folds on the first screen once the one-time install hint is closed (kanji fold bottom ${m.kzb} − hint ${m.hh} − JPT 줄 ${m.jx} − 분카 줄 ${m.bk} ≤ ${vp.height})`);   /* 12/1: 사용자 요청으로 기본 아래 JPT 창이 한 줄 더 생김 → 그 높이만큼은 뺌 */   /* 11/14: 큰 접기 4~5개 — 설치 안내(한 번 닫으면 안 나옴)는 빼고 잼 */
     await page.screenshot({ path: `/home/claude/work/app/shot_home1113_closed_${vp.width}.png` });
     ok(errs.length === 0, `no console errors (closed home ${vp.width}): ` + errs.join(' | '));
     await ctx.close();
@@ -940,7 +943,7 @@ const kzChapters = () => { if (!KZG) return genChapters(KZSRC.length); const lis
     await page.locator('#v-home details[data-g="P"] > summary').click(); await page.waitForTimeout(150);
     const allTxt = await page.textContent('#v-home .book[data-i="' + allP + '"]');
     ok(allTxt.includes('진행중') && allTxt.includes('진행 4/' + ORDER.length), '전체 총정리 card inside BJT 단어 shows 진행중 · 진행 4/' + ORDER.length);
-    ok((await page.textContent('#v-home .stats')).includes('끝낸 장 2/' + (GP.length + GB.length + LVCH())), 'stats: 끝낸 장 2/' + (GP.length + GB.length + LVCH()));
+    ok((await page.textContent('#v-home .stats')).includes('끝낸 장 2/' + (GP.length + GB.length + LVCH() + BKCH)), 'stats: 끝낸 장 2/' + (GP.length + GB.length + LVCH() + BKCH));
     await page.screenshot({ path: '/home/claude/work/app/shot_home1113_open_1180.png' });
     ok(errs.length === 0, 'no console errors (seeded progress): ' + errs.join(' | '));
     await ctx.close();

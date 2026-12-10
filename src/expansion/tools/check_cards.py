@@ -16,7 +16,7 @@ WORK = '/home/claude/work'
 E_DIR = WORK + '/expansion'
 TIERS = {'S', 'A', 'B', 'K'}
 CATS = set('org mtg sch tel doc deal money sales graph hr trouble verb formal kata keigo it gen j1 j2 jv jc ja jd jo jg ji jp'.split())   # 12/1 j*: JPT 창 새 카드
-SCENES = set('tel mtg talk visit biz graph doc mail notice report news p1 p2 p3 p4 p7 p8'.split())   # 12/1 p*: JPT 창 새 카드(사진 묘사·질의응답·회화·설명문·독해 문장·지문)
+SCENES = set('tel mtg talk visit biz graph doc mail notice report news p1 p2 p3 p4 p7 p8 bc bn bl bf bw'.split())   # 12/10 b*: 분카 칸 새 카드(수업·실습 · 안내문 · 생활 회화 · 패션 설명 · 독해 문장)   # 12/1 p*: JPT 창 새 카드(사진 묘사·질의응답·회화·설명문·독해 문장·지문)
 NO_GLOSS = set('する いる この なる ある こと おる ござる そう よう その 私 いい よる 知る くる いう うち もの いつ ところ それ これ ほう なに 為る 居る 有る 成る 言う 来る 良い 事 物 内 所 方 何 御座る 御'.split())
 COUNTERS = set('円 割 度 階 週間 か月 ヶ月 カ月 個 人 名 社 件 台 枚 冊 本 回 倍 歳 才 時 時間 分 秒 日 月 年 年間 日間 号 位 点 品 種 代 期 泊 着 軒 杯 匹 店 店舗 部 課 箱 通 便 個所 か所 箇所 カ所 ケ所 番 番目 次 名様 人分 円台 本目 年度 月末 日目 階建て 万 億 千 百 兆 キロ メートル グラム パーセント 時半 分間 年代 ドル ユーロ ウォン 元 字 行 ページ 枚目 回目 週 週目 週末 期目'.split())
 KO_ALT = {'糖': {'탕'}, '茶': {'차', '다'}, '激': {'극'}, '難': {'란'}, '回': {'횟'}, '率': {'솔'},
@@ -328,7 +328,7 @@ def check_card(c, R, sheet, seen_heads, new_bg):
         for b, rd, a, z, tg in segs:
             pv = plain[:a].rstrip()
             if pv and DIGIT.match(pv[-1]) and (b in COUNTERS or b[:1] in COUNTERS) and not b.endswith('曜日'): E(tag + '숫자 뒤 조수사에 루비를 달지 않음: ' + b + '|' + rd)
-            if b == '明日' and rd != 'あす': E(tag + '明日는 あす로 통일: ' + rd)
+            if b == '明日' and rd != 'あす' and not (rd == 'あした' and e['s'] in ('p2', 'p3', 'bc', 'bl')): E(tag + '明日는 あす로 통일: ' + rd)   # 12/10: JPT·분카 새 카드의 회화 장면은 あした
             if '会社' in b and rd.endswith('かいしゃ') and (len(b) > 2 and b.endswith('会社') or (b == '会社' and a > 0 and is_kanji(plain[a - 1]))): E(tag + '○○会社는 がいしゃ: ' + b + '|' + rd)
         # 표제 {}
         ia, ib = j.index('{'), j.index('}')

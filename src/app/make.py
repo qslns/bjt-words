@@ -90,6 +90,18 @@ if JXP:
         assert Cipher(algorithms.ChaCha20(key, b'\x00' * 4 + nonce), mode=None).decryptor().update(ct) == raw
         data['jx'] = {'n': base64.b64encode(nonce).decode(), 'c': base64.b64encode(ct).decode()}
         print('jx locked', len(pay['order']), 'order', len(cards), 'cards', len(ct), 'bytes')
+# 12/10 분카 칸: 잠그지 않은 묶음(책 자료 아님). BK_PAYLOAD=묶음.json(order·cards) → data.bk
+BKP = os.environ.get('BK_PAYLOAD')
+if BKP:
+    bk = json.load(open(BKP, encoding='utf-8'))
+    ids0 = {w['id'] for w in data['words']}
+    bcards = bk.get('cards', [])
+    assert all(c['id'] >= 40000 and c['id'] not in ids0 for c in bcards), '분카 새 카드 id는 40000부터, 기존 단어와 겹치면 안 됨'
+    assert len({c['id'] for c in bcards}) == len(bcards)
+    known = ids0 | {c['id'] for c in bcards}
+    assert all(i in known for i in bk['order']) and len(set(bk['order'])) == len(bk['order']), '분카 순서에 없는 id·겹친 id'
+    data['bk'] = {'order': bk['order'], 'cards': bcards}
+    print('bk', len(bk['order']), 'order', len(bcards), 'cards')
 js = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 html = tpl.replace('__BJT_DATA__', js).replace("'__APP_MODE__'", repr(mode)).replace('__APP_URL__', app_url).replace('__AUDIO_MB__', audio_mb)
 import datetime
