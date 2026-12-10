@@ -9,7 +9,6 @@ const KEY = fs.readFileSync(process.env.KEY || '/home/claude/work/jpt/fake/test.
 const WRONG = fs.readFileSync(process.env.WRONG || '/home/claude/work/jpt/fake/test_wrong.key', 'utf8').trim();
 const OLD = process.env.OLD || '/home/claude/bjt-words/index.html';
 const H250 = process.env.H250 || '', H500 = process.env.H500 || '';
-const BKN = process.env.BKD ? JSON.parse(fs.readFileSync(process.env.BKD, 'utf8')).cards.length : 0;   // 12/10 분카 새 카드 수
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ok  ', m); } else { fail++; console.log('  FAIL', m); } };
 const byId = new Map(data.words.map(w => [w.id, w]));
@@ -29,12 +28,12 @@ async function openPage(ctx, url, html) {
   return { page, errs };
 }
 const openFold = async (page, key) => { await page.evaluate(k => { const d = document.querySelector('#v-home details.gf[data-g="' + k + '"]'); if (d) d.open = true; }, key); await page.waitForTimeout(50); };
-const keysOf = page => page.evaluate(() => ({ non: window.__t.CHAPTERS.filter(c => !c.jx && !c.bk).map(c => c.i + '|' + c.key), jx: window.__t.CHAPTERS.filter(c => c.jx).map(c => c.key), kz: window.__t.KZCH.map(c => c.key), kzo: window.__t.KZO.join('') }));
+const keysOf = page => page.evaluate(() => ({ non: window.__t.CHAPTERS.filter(c => !c.jx).map(c => c.i + '|' + c.key), jx: window.__t.CHAPTERS.filter(c => c.jx).map(c => c.key), kz: window.__t.KZCH.map(c => c.key), kzo: window.__t.KZO.join('') }));
 
 // ---------- 0. 배포 중인 앱(JPT 창 없음)의 장 키 ----------
 let oldKeys;
 { const ctx = await newCtx(); const { page } = await openPage(ctx, BASE, fs.readFileSync(OLD, 'utf8'));
-  oldKeys = await page.evaluate(() => ({ non: window.__t.CHAPTERS.filter(c => !c.bk).map(c => c.i + '|' + c.key), kz: window.__t.KZCH.map(c => c.key), kzo: window.__t.KZO.join('') }));
+  oldKeys = await page.evaluate(() => ({ non: window.__t.CHAPTERS.map(c => c.i + '|' + c.key), kz: window.__t.KZCH.map(c => c.key), kzo: window.__t.KZO.join('') }));
   await ctx.close(); }
 
 // ---------- 1. 열쇠 없음: 잠긴 한 줄만, 나머지는 예전 그대로 ----------
@@ -76,8 +75,7 @@ let oldKeys;
   ok(st.order === PAY.order.join(), '앱 안 JPT 순서 = 묶음의 순서');
   // 홈: 기본 바로 아래
   const folds = await page.$$eval('#v-home .wrap.home > section.grp > details.gf', a => a.map(d => d.dataset.g));
-  const folds2 = folds.filter(g => g !== 'BK');   // 12/10: 맨 위에 분카 칸이 붙음(test_1210.mjs에서 따로 봄)
-  ok(folds2.join() === 'B,X,P,L3,L2' || folds2.slice(0, 5).join() === 'B,X,P,L3,L2', '홈 순서: (분카 →) 기본 → JPT → BJT → N3 → N2 (' + folds.join(' ') + ')');
+  ok(folds.join() === 'B,X,P,L3,L2' || folds.slice(0, 5).join() === 'B,X,P,L3,L2', '홈 순서: 기본 → JPT → BJT → N3 → N2 (' + folds.join(' ') + ')');
   const head = await page.textContent('#v-home details.gf[data-g="X"] > summary'); ok(/JPT 단어/.test(head) && head.includes('JPT 1–' + N), 'JPT 창 머리: ' + head.replace(/\s+/g, ' ').slice(0, 40));
   // 장 짜임
   const chs = await page.evaluate(() => window.__t.CHAPTERS.filter(c => c.jx).map(c => ({ i: c.i, a: c.a, b: c.b, kind: c.kind, part: c.part, cnt: c.cnt, name: document.querySelector('#v-home .book[data-i="' + c.i + '"] .b-ch') ? document.querySelector('#v-home .book[data-i="' + c.i + '"] .b-ch').textContent : '' })));
@@ -142,7 +140,7 @@ let oldKeys;
   // 전체 목록: JPT 거르기
   await page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'browse'; document.body.appendChild(b); b.click(); b.remove(); });
   await page.waitForTimeout(250);
-  const meta0 = await page.textContent('#bmeta'); ok(meta0.replace(/,/g, '').includes(String(data.words.length + NEWN + BKN)), '전체 목록 = 기존 ' + data.words.length + ' + JPT 새 카드 ' + NEWN + ' + 분카 새 카드 ' + BKN + ': ' + meta0.slice(0, 24));
+  const meta0 = await page.textContent('#bmeta'); ok(meta0.replace(/,/g, '').includes(String(data.words.length + NEWN)), '전체 목록 = 기존 ' + data.words.length + ' + 새 카드 ' + NEWN + ': ' + meta0.slice(0, 24));
   await page.click('[data-act="bf"][data-grp="tier"][data-v="JX"]'); await page.waitForTimeout(300);
   const meta = await page.textContent('#bmeta'); ok(meta.replace(/,/g, '').includes(String(N)), '목록 JPT 거르기: ' + meta.slice(0, 20));
   const newIds = PAY.order.filter(id => id >= 30000).slice(0, 3);

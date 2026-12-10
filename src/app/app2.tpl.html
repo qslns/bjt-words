@@ -837,23 +837,6 @@ const JX = (() => {
   delete DATA.jx; delete DATA.jxp;
   return out;
 })();
-/* 12/10 분카 칸: 분카 필기 대비 250개(전부 S급). 잠그지 않은 묶음 DATA.bk = {order, cards} — 새 카드(id 40000~)는 단어 목록 뒤에 붙임 */
-const BK_ID0 = 40000;
-const BK = (() => {
-  const out = {order: [], add: 0};
-  const pay = DATA.bk && typeof DATA.bk === 'object' ? DATA.bk : null;
-  if (pay && Array.isArray(pay.order) && Array.isArray(DATA.words)) {
-    const have = new Set(DATA.words.map(w => w.id));
-    (Array.isArray(pay.cards) ? pay.cards : []).forEach(c => {
-      if (!c || typeof c !== 'object' || have.has(c.id)) return;
-      DATA.words.push(c); have.add(c.id); out.add++;
-      (c.kj || []).forEach(k => { const e = DATA.kanji && DATA.kanji[k]; if (e && Array.isArray(e.u) && !e.u.includes(c.id)) e.u.push(c.id); });
-    });
-    out.order = pay.order.filter((id, i, a) => have.has(id) && a.indexOf(id) === i);
-  }
-  delete DATA.bk;
-  return out;
-})();
 const W = DATA.words, K = DATA.kanji;
 const byId = new Map(W.map(w => [w.id, w]));
 const ORDER = W.filter(w => w.ord != null).sort((a, b) => a.ord - b.ord).map(w => w.id);
@@ -876,21 +859,17 @@ const LTOTAL = LV.reduce((n, L) => n + LORDER[L].length, 0);
 const XORDER = JX.order.filter(id => byId.has(id));
 const XNO = new Map(XORDER.map((id, i) => [id, {n: i + 1, g: 'SABC'.includes(JX.g[id]) && String(JX.g[id]).length === 1 ? JX.g[id] : ''}]));
 const XTOTAL = XORDER.length;
-/* 12/10 분카 칸: 순서 = 분카 필기에 나올 만한 순(전부 S급) */
-const KORDER = BK.order.filter(id => byId.has(id));
-const KNO = new Map(KORDER.map((id, i) => [id, i + 1]));
-const KTOTAL = KORDER.length;
-const ALL_IDS = ORDER.concat(BORDER.filter(id => !NO.has(id)), [].concat(...LV.map(L => LORDER[L])).filter(id => !NO.has(id) && !BNO.has(id)), XORDER.filter(id => !NO.has(id) && !BNO.has(id) && !LNO.has(id)), KORDER.filter(id => !NO.has(id) && !BNO.has(id) && !LNO.has(id) && !XNO.has(id)));
+const ALL_IDS = ORDER.concat(BORDER.filter(id => !NO.has(id)), [].concat(...LV.map(L => LORDER[L])).filter(id => !NO.has(id) && !BNO.has(id)), XORDER.filter(id => !NO.has(id) && !BNO.has(id) && !LNO.has(id)));
 const ALLN = ALL_IDS.length;
 const lvLab = id => { const l = LNO.get(id); return l ? 'N' + l.L + ' ' + l.n : ''; };
-const numLabel = id => [KNO.has(id) ? '분카 ' + KNO.get(id) : '', NO.has(id) ? 'No.' + NO.get(id) : '', BNO.has(id) ? '기본 ' + BNO.get(id) : '', XNO.has(id) ? 'JPT ' + XNO.get(id).n : '', lvLab(id)].filter(Boolean).join(' · ');
-const rowNum = (id, jx) => jx === 'k' && KNO.has(id) ? '분' + KNO.get(id) : jx && XNO.has(id) ? 'J' + XNO.get(id).n : NO.has(id) ? NO.get(id) : BNO.has(id) ? '기' + BNO.get(id) : LNO.has(id) ? 'N' + LNO.get(id).L + '·' + LNO.get(id).n : XNO.has(id) ? 'J' + XNO.get(id).n : KNO.has(id) ? '분' + KNO.get(id) : '';
-const jptNo = id => BNO.has(id) ? BNO.get(id) : XNO.has(id) ? 1400 + XNO.get(id).n * 0.3 : LNO.has(id) ? 2000 + (LNO.get(id).L === 3 ? 0 : 2000) + LNO.get(id).n : KNO.has(id) && !NO.has(id) ? 1300 + KNO.get(id) * 0.3 : 9000 + (NO.has(id) ? NO.get(id) : 0);
-const sortNo = id => NO.has(id) ? NO.get(id) : BNO.has(id) ? TOTAL + BNO.get(id) : LNO.has(id) ? TOTAL + 5000 + (LNO.get(id).L === 3 ? 0 : 5000) + LNO.get(id).n : XNO.has(id) ? TOTAL + 3000 + XNO.get(id).n : KNO.has(id) ? TOTAL + 2500 + KNO.get(id) : TOTAL + 5000;
+const numLabel = id => [NO.has(id) ? 'No.' + NO.get(id) : '', BNO.has(id) ? '기본 ' + BNO.get(id) : '', XNO.has(id) ? 'JPT ' + XNO.get(id).n : '', lvLab(id)].filter(Boolean).join(' · ');
+const rowNum = (id, jx) => jx && XNO.has(id) ? 'J' + XNO.get(id).n : NO.has(id) ? NO.get(id) : BNO.has(id) ? '기' + BNO.get(id) : LNO.has(id) ? 'N' + LNO.get(id).L + '·' + LNO.get(id).n : XNO.has(id) ? 'J' + XNO.get(id).n : '';
+const jptNo = id => BNO.has(id) ? BNO.get(id) : XNO.has(id) ? 1400 + XNO.get(id).n * 0.3 : LNO.has(id) ? 2000 + (LNO.get(id).L === 3 ? 0 : 2000) + LNO.get(id).n : 9000 + (NO.has(id) ? NO.get(id) : 0);
+const sortNo = id => NO.has(id) ? NO.get(id) : BNO.has(id) ? TOTAL + BNO.get(id) : LNO.has(id) ? TOTAL + 5000 + (LNO.get(id).L === 3 ? 0 : 5000) + LNO.get(id).n : XNO.has(id) ? TOTAL + 3000 + XNO.get(id).n : TOTAL + 5000;
 const CATS = [['org','조직·사람'],['mtg','회의·보고'],['sch','일정·기한'],['tel','전화·방문'],['doc','메일·문서'],['deal','거래·물류'],['money','돈·회계'],['sales','영업·시장'],['graph','수치·그래프'],['hr','인사·근무'],['trouble','문제·대응'],['verb','업무 동사'],['formal','격식어·부사'],['kata','가타카나'],['keigo','경어·정형 표현'],['it','업무·시스템'],['gen','일반 어휘'],['j1','한자 1자'],['j2','한자 2자'],['jv','동사'],['jc','복합 동사'],['ja','형용사'],['jd','부사'],['jo','의성어·의태어'],['jg','문법 표현'],['ji','관용 표현'],['jp','속담']];
 const CAT = {};
 CATS.forEach(([k, name]) => { CAT[k] = name; });
-const SCENE = {bc:['학교','수업·실습'], bn:['학교','안내문'], bl:['생활','회화'], bf:['패션','설명'], bw:['독해','문장'], p1:['청해','사진 묘사'], p2:['청해','질의응답'], p3:['청해','회화'], p4:['청해','설명문'], p7:['독해','문장'], p8:['독해','지문'], tel:['청해','전화'], mtg:['청해','회의'], talk:['청해','사내 대화'], visit:['청해','방문 응대'], biz:['청해','상담'], graph:['청독해','그래프'], doc:['청독해','자료'], mail:['독해','메일'], notice:['독해','공지'], report:['독해','보고·규정'], news:['독해','기사']};
+const SCENE = {p1:['청해','사진 묘사'], p2:['청해','질의응답'], p3:['청해','회화'], p4:['청해','설명문'], p7:['독해','문장'], p8:['독해','지문'], tel:['청해','전화'], mtg:['청해','회의'], talk:['청해','사내 대화'], visit:['청해','방문 응대'], biz:['청해','상담'], graph:['청독해','그래프'], doc:['청독해','자료'], mail:['독해','메일'], notice:['독해','공지'], report:['독해','보고·규정'], news:['독해','기사']};
 /* 장(章): 250개 묶음 안에서 50개씩 누적 → 500개마다 총정리 → 마지막에 전체 */
 function genChapters(total) {
   const list = [];
@@ -930,36 +909,26 @@ function genJxChapters(total) {
   if (total > 500) list.push({a: 1, b: total, blk: 'Z', kind: 'all', part: 0});
   return list;
 }
-/* 12/10 분카 칸의 장: 1–50, 1–100 … 1–KTOTAL (50개씩 누적) */
-function genBkChapters(total) {
-  const list = [];
-  if (!total) return list;
-  for (let e = Math.min(total, 50); ; e = Math.min(total, e + 50)) { list.push({a: 1, b: e, blk: 'A', kind: 'step', part: 0}); if (e >= total) break; }
-  return list;
-}
-const BCH0 = CHAPTERS.length, LCH0 = {}, XCH = {i0: -1}, KCH = {i0: -1};
+const BCH0 = CHAPTERS.length, LCH0 = {}, XCH = {i0: -1};
 (() => {
   const hs = ids => { let h = 2166136261; for (const id of ids) { h ^= id; h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + '.' + ids.length; };
   genChapters(BTOTAL).forEach(c => { const ids = BORDER.slice(c.a - 1, c.b); CHAPTERS.push(Object.assign(c, {i: CHAPTERS.length, ids, cnt: ids.length, basic: true, key: 'B:' + hs(ids) + ':' + c.a + '-' + c.b + ':' + c.kind})); });
   LV.forEach(L => { LCH0[L] = CHAPTERS.length; const gl = genChapters(LORDER[L].length); if (LORDER[L].length > 1000) gl.splice(gl.length - 1, 0, {a: 1, b: 1000, blk: 'Z', kind: 'all', part: 0, core: true}); gl.forEach(c => { const ids = LORDER[L].slice(c.a - 1, c.b); CHAPTERS.push(Object.assign(c, {i: CHAPTERS.length, ids, cnt: ids.length, lv: L, key: 'N' + L + ':' + hs(ids) + ':' + c.a + '-' + c.b + ':' + c.kind})); }); });
   XCH.i0 = CHAPTERS.length;
   genJxChapters(XTOTAL).forEach(c => { const ids = XORDER.slice(c.a - 1, c.b); CHAPTERS.push(Object.assign(c, {i: CHAPTERS.length, ids, cnt: ids.length, jx: true, key: 'X:' + hs(ids) + ':' + c.a + '-' + c.b + ':' + c.kind})); });
-  KCH.i0 = CHAPTERS.length;
-  genBkChapters(KTOTAL).forEach(c => { const ids = KORDER.slice(c.a - 1, c.b); CHAPTERS.push(Object.assign(c, {i: CHAPTERS.length, ids, cnt: ids.length, bk: true, key: 'BK:' + hs(ids) + ':' + c.a + '-' + c.b + ':' + c.kind})); });
 })();
 const KEY2I = new Map(CHAPTERS.map(c => [c.key, c.i]));
 const LAYOUT = 'v4';
 const LEGACY = {'v3:2697:60': ['zkf6ci.500', '1g6pezw.500', 'ppslt0.500', '1ytbfhm.500', 'dj9ngn.500', 'dxqmwp.197']};
 function legacyKeys(lay) { const sig = LEGACY[lay]; if (!sig) return null; return genChapters(+String(lay).split(':')[1]).map(c => chKey(c, sig)); }
-const chName = i => { const c = CHAPTERS[i]; return c && c.bk ? '분카·' + (i - KCH.i0 + 1) + '章' : c && c.jx ? 'JPT·' + (i - XCH.i0 + 1) + '章' : c && c.lv ? 'N' + c.lv + '·' + (i - LCH0[c.lv] + 1) + '章' : c && c.basic ? '基本' + (i - BCH0 + 1) + '章' : '第' + (i + 1) + '章'; };
-const chRange = c => (c.bk ? '분카 ' : c.jx ? 'JPT ' : c.lv ? 'N' + c.lv + ' ' : c.basic ? '기본 ' : 'No.') + c.a + '–' + c.b;
+const chName = i => { const c = CHAPTERS[i]; return c && c.jx ? 'JPT·' + (i - XCH.i0 + 1) + '章' : c && c.lv ? 'N' + c.lv + '·' + (i - LCH0[c.lv] + 1) + '章' : c && c.basic ? '基本' + (i - BCH0 + 1) + '章' : '第' + (i + 1) + '章'; };
+const chRange = c => (c.jx ? 'JPT ' : c.lv ? 'N' + c.lv + ' ' : c.basic ? '기본 ' : 'No.') + c.a + '–' + c.b;
 /* 11/14 500개 묶음(홈의 작은 접기 하나) → 이름·단어: 묶음별 약점 */
 const PARTS = new Map();
 for (let p = 0; p * 500 < TOTAL; p++) PARTS.set('p' + p, {name: (p + 1) + '부', ids: ORDER.slice(p * 500, p * 500 + 500)});
 for (let p = 0; p * 500 < BTOTAL; p++) PARTS.set('b' + p, {name: '기본 ' + (p + 1), ids: BORDER.slice(p * 500, p * 500 + 500)});
 LV.forEach(L => { for (let p = 0; p * 500 < LORDER[L].length; p++) PARTS.set('l' + L + '_' + p, {name: 'N' + L + ' ' + (p + 1) + '부', ids: LORDER[L].slice(p * 500, p * 500 + 500)}); });
 for (let p = 0; jxPartA(p) <= XTOTAL; p++) PARTS.set('x' + p, {name: 'JPT ' + (p + 1) + '부', ids: XORDER.slice(jxPartA(p) - 1, jxPartB(p))});
-if (KTOTAL) PARTS.set('bk', {name: '분카 단어', ids: KORDER});
 PARTS.forEach(v => { v.set = new Set(v.ids); });
 const pName = g => PARTS.has(g) ? PARTS.get(g).name : '';
 
@@ -1669,7 +1638,6 @@ function askConfirm(title, msg, okLabel, cb, danger) {
   openModal('<div class="dlg"><h2>' + esc(title) + '</h2><p>' + esc(msg) + '</p><div class="dlg-acts"><button class="btn ' + (danger ? 'danger' : 'primary') + '" data-act="cfmOk">' + esc(okLabel) + '</button><button class="btn" data-act="cfmNo">취소</button></div></div>', true);
 }
 const tagsHTML = id => { const w = byId.get(id), out = [];
-  if (KNO.has(id)) out.push('<b class="tb-t t-X t-S" title="분카 필기 대비 S급">분카 S</b>');
   if (BNO.has(id)) out.push('<b class="tb-t t-K" title="기본 단어">기본</b>');
   { const x = XNO.get(id); if (x) out.push('<b class="tb-t t-X' + (x.g === 'S' ? ' t-S' : '') + '" title="JPT' + (x.g ? ' 출제 등급 ' + x.g + '급' : '') + '">JPT' + (x.g ? ' ' + x.g : '') + '</b>'); }
   if (NO.has(id)) out.push('<b class="tb-t' + (w.t === 'S' ? ' t-S' : '') + '" title="BJT ' + w.t + '급">BJT ' + w.t + '</b>');
@@ -1686,7 +1654,7 @@ function findResume() {
   for (const k in H.wrp) { const r = H.wrp[k]; if (r && (!best || r.u > best.u)) best = {kind: 'weak', g: k, u: r.u, r}; }
   return best;
 }
-const suggestNext = () => { for (const c of CHAPTERS.filter(c => c.bk).concat(CHAPTERS.filter(c => c.basic), CHAPTERS.filter(c => c.jx), CHAPTERS.filter(c => c.lv === 3), CHAPTERS.filter(c => c.lv === 2), CHAPTERS.filter(c => !c.basic && !c.lv && !c.jx && !c.bk))) { const ch = H.ch[c.i]; if (!ch || ch.n === 0) return c.i; } return CHAPTERS.length - 1; };
+const suggestNext = () => { for (const c of CHAPTERS.filter(c => c.basic).concat(CHAPTERS.filter(c => c.jx), CHAPTERS.filter(c => c.lv === 3), CHAPTERS.filter(c => c.lv === 2), CHAPTERS.filter(c => !c.basic && !c.lv && !c.jx))) { const ch = H.ch[c.i]; if (!ch || ch.n === 0) return c.i; } return CHAPTERS.length - 1; };
 function bookHTML(c, wide) {
   const ch = H.ch[c.i] || {n: 0, cur: null, last: null};
   const inprog = !!ch.cur;
@@ -1728,14 +1696,13 @@ function renderHome() {
         : '<span class="dchip" title="' + (exD.getUTCMonth() + 1) + '/' + exD.getUTCDate() + '(' + WD[exD.getUTCDay()] + ') 시험">' + ddTxt + '</span>') + '<div class="grow"></div>' +
       (FS.ok && !STANDALONE ? '<button class="tb" data-act="full" aria-label="전체화면">' + ICON.full + '<span class="sm-hide">전체화면</span></button>' : '') +
       '<button class="tb" data-act="settings" aria-label="설정">' + ICON.gear + '</button></header>' +
-    '<div class="scroll"><div class="wrap home">' + installHint() + weakTopHTML() + banner + bkHTML() + basicHTML() + jxHTML() + partsHTML() + lvHTML(3) + lvHTML(2) + kzHomeHTML() +
+    '<div class="scroll"><div class="wrap home">' + installHint() + weakTopHTML() + banner + basicHTML() + jxHTML() + partsHTML() + lvHTML(3) + lvHTML(2) + kzHomeHTML() +
       '<section class="grp"><div class="zrow"><div class="side"><button class="btn big" data-act="browse"><span>전체 단어 목록</span><small>' + ALLN.toLocaleString() + '</small></button></div>' +
         '<div class="side"><div class="stats"><span>본 단어 <b>' + seen + '</b>/' + ALLN + '</span><span>마지막 판정 앎 <b>' + okN + '</b></span><span>끝낸 장 <b>' + done + '</b>/' + CHAPTERS.length + '</span><span>오늘 <b>' + fmtDur(today) + '</b></span><span>총 <b>' + fmtDur(H.g.tt) + '</b></span></div></div>' +
       '</div></section>' +
       '<details class="guide"><summary>이렇게 쓰세요</summary><ol>' +
         '<li><b>번호가 앞일수록 BJT 핵심</b>이에요. 시간이 모자라면 앞에서부터.</li>' +
         (LTOTAL ? '<li><b>N3 · N2</b>: JLPT N3·N2 단어(기본 제외)를 일본어에서 실제로 자주 쓰이는 순서대로 500개씩(대화·자막·웹·책·잡지·신문을 섞어서 셈). 표시의 <b>S·A·B·C</b>는 사용 빈도 등급이고 N3·N2가 같은 기준이에요: 100만 낱말에 S 50번 이상 · A 20번 이상 · B 10번 이상 · C 그보다 적음. BJT·기본과 겹치는 단어는 같은 카드라 기록이 같이 쌓여요.</li>' : '') +
-        (KTOTAL ? '<li><b>분카</b>: 분카 필기 대비 단어 ' + KTOTAL + '개(학교·수업·패션·봉제·소재·생활). 표시의 <b>분카 S</b>는 전부 S급이라는 뜻이에요. 50개씩 늘려 가며 회독하고, 다른 칸과 겹치는 단어는 같은 카드라 기록이 같이 쌓여요.</li>' : '') +
         (XTOTAL ? '<li><b>JPT</b>: JPT에 잘 나오는 말 ' + XTOTAL.toLocaleString() + '개를 등급이 높은 순서로. 표시의 <b>JPT S·A·B·C</b>는 출제 등급이에요(기출에 자주 나오거나 문제의 답을 가르는 말일수록 높아요). 하루 분량 묶음(250개, 뒤쪽은 145개)마다 50개씩 늘려 가며 회독해요. 다른 칸과 겹치는 단어는 같은 카드라 기록이 같이 쌓여요.</li>' : '') +
         (BTOTAL ? '<li><b>0부 · 기본</b>: N5·N4 기초 단어(' + BTOTAL + '개). BJT 단어와 겹치는 단어는 같은 카드라 기록이 같이 쌓여요. 예문 아래 ‘단어’ 풀이와 같이 보세요.</li>' : '') +
         '<li><b>회독 장</b>: 第1章부터 차례대로. 250개 묶음 안에서 50개씩 늘려 가며 앞 단어를 계속 다시 봐요. 500개마다 총정리 장이 있어요.</li>' +
@@ -1744,7 +1711,7 @@ function renderHome() {
         '<li>중간에 닫아도 자동 저장. 장 카드의 <b>↺</b>로 그 장을 처음부터 다시.</li>' +
       '</ol></details>' +
       '<div class="sync ' + Sync.state + '"><i></i><span>' + syncTxt + '</span></div>' +
-      '<p class="ver">앱 버전 ' + BUILD + ' · 단어 ' + TOTAL.toLocaleString() + '개' + (BTOTAL ? ' + 기본 ' + BTOTAL + '개' : '') + (LTOTAL ? ' + N3·N2 ' + LTOTAL + '개' : '') + (XTOTAL ? ' + JPT ' + XTOTAL.toLocaleString() + '개' : '') + (KTOTAL ? ' + 분카 ' + KTOTAL + '개' : '') + '</p>' +
+      '<p class="ver">앱 버전 ' + BUILD + ' · 단어 ' + TOTAL.toLocaleString() + '개' + (BTOTAL ? ' + 기본 ' + BTOTAL + '개' : '') + (LTOTAL ? ' + N3·N2 ' + LTOTAL + '개' : '') + (XTOTAL ? ' + JPT ' + XTOTAL.toLocaleString() + '개' : '') + '</p>' +
     '</div></div>';
   { const sc = V.home.querySelector('.scroll'); if (sc) { if (SCR.home) sc.scrollTop = SCR.home; sc.addEventListener('scroll', () => { SCR.home = sc.scrollTop; }, {passive: true}); } }
 }
@@ -1800,14 +1767,6 @@ function lvHTML(L) {
   return bigFoldHTML('L' + L, 'grp-lv', 'N' + L + ' 단어', 'N' + L + ' 1–' + T, 'JLPT N' + L + ' 단어(기본 제외) · 중요한 것부터 — 앞 1,000개가 핵심 · BJT·기본과 겹치는 건 같은 카드 · 250개씩 50개 단위로 쌓아 가며 회독', cs,
     p => ({key: 'l' + L + '_' + p, title: 'N' + L + ' ' + (p + 1) + '부', range: 'N' + L + ' ' + (p * 500 + 1) + '–' + Math.min(T, p * 500 + 500)}), 'N' + L + ' 전체 총정리');
 }
-/* 12/10 분카 칸: 홈 맨 위. 250개 한 묶음 안에서 50개씩 쌓아 가며 회독 + 이 묶음 약점 */
-function bkHTML() {
-  const cs = CHAPTERS.filter(c => c.bk);
-  if (!cs.length) return '';
-  const wk = PARTS.has('bk') ? partWeak('bk').length : 0;
-  return foldHTML('BK', 'grp-bk', '분카 단어', '분카 1–' + KTOTAL, cs, '<p class="part-h">분카 필기 대비 · 학교·수업·패션·봉제·소재·생활 말 ' + KTOTAL + '개 · 전부 S급 · 다른 칸과 겹치는 건 같은 카드 · 50개 단위로 쌓아 가며 회독</p>' +
-    pwHTML('bk', wk) + '<div class="books">' + cs.map(c => bookHTML(c)).join('') + '</div>', null, wk);
-}
 /* 12/1 JPT 창: 기본 바로 아래. 묶음이 없으면 안 보이고, 열쇠가 없으면 한 줄만 */
 function jxHTML() {
   if (JX.state === 'none') return '';
@@ -1824,7 +1783,7 @@ function basicHTML() {
     p => ({key: 'b' + p, title: '기본 ' + (p + 1), range: '기본 ' + (p * 500 + 1) + '–' + Math.min(BTOTAL, p * 500 + 500)}), '기본 전체 총정리');
 }
 function partsHTML() {
-  const cs = CHAPTERS.filter(c => !c.basic && !c.lv && !c.jx && !c.bk);
+  const cs = CHAPTERS.filter(c => !c.basic && !c.lv && !c.jx);
   if (!cs.length) return '';
   const lab = ['핵심', '중요', '확장', '보충', '보충', '보충', '보충', '보충'];
   return bigFoldHTML('P', 'grp-main', 'BJT 단어', 'No.1–' + TOTAL, '번호가 앞일수록 BJT 핵심 · 250개씩 50개 단위로 쌓아 가며 회독 · 500개마다 총정리', cs,
@@ -2359,7 +2318,7 @@ const SK_N = 6;
 function relBjt(w, inSheet) {
   if (!w) return true;
   if (!inSheet && ctx && view === 'study' && ui.id === w.id) {
-    if (ctx.kind === 'ch') { const ch = CHAPTERS[ctx.i]; return !!ch && !ch.basic && !ch.lv && !ch.jx && !ch.bk; }
+    if (ctx.kind === 'ch') { const ch = CHAPTERS[ctx.i]; return !!ch && !ch.basic && !ch.lv && !ch.jx; }
     if (ctx.kind === 'weak' && ctx.g) return /^p\d+$/.test(ctx.g);
   }
   return NO.has(w.id) && !BNO.has(w.id) && !LNO.has(w.id) && !XNO.has(w.id);
@@ -2373,8 +2332,8 @@ function relIds(c, skip, w, inSheet) {
     const rest = ids.filter(id => !NO.has(id) && !an.has(id)).sort((a, b) => (seen(b) - seen(a)) || (jptNo(a) - jptNo(b)));
     return anchor.concat(main, rest);
   }
-  const jpt = ids.filter(id => !an.has(id) && (BNO.has(id) || LNO.has(id) || XNO.has(id) || (KNO.has(id) && !NO.has(id)))).sort((a, b) => (seen(b) - seen(a)) || (jptNo(a) - jptNo(b)));
-  const bj = ids.filter(id => !an.has(id) && !BNO.has(id) && !LNO.has(id) && !XNO.has(id) && !(KNO.has(id) && !NO.has(id))).sort((a, b) => (seen(b) - seen(a)) || (jptNo(a) - jptNo(b)));
+  const jpt = ids.filter(id => !an.has(id) && (BNO.has(id) || LNO.has(id) || XNO.has(id))).sort((a, b) => (seen(b) - seen(a)) || (jptNo(a) - jptNo(b)));
+  const bj = ids.filter(id => !an.has(id) && !BNO.has(id) && !LNO.has(id) && !XNO.has(id)).sort((a, b) => (seen(b) - seen(a)) || (jptNo(a) - jptNo(b)));
   return anchor.concat(jpt, bj);
 }
 const shortM = m => { let t = String(m || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); if (!t) t = String(m || ''); return t.length > 16 ? t.slice(0, 15) + '…' : t; };
@@ -2523,7 +2482,7 @@ function renderSummary(r, info) {
   if (info.kind === 'ch') {
     const c = CHAPTERS[info.i];
     rows = '<dt>장</dt><dd>' + chName(info.i) + ' · ' + chRange(c) + '</dd><dt>회독</dt><dd>' + info.pass + '회독 완료</dd>';
-    const nx0 = CHAPTERS[info.i + 1], nx = nx0 && !!nx0.basic === !!c.basic && (nx0.lv || 0) === (c.lv || 0) && !!nx0.jx === !!c.jx && !!nx0.bk === !!c.bk ? nx0 : null;
+    const nx0 = CHAPTERS[info.i + 1], nx = nx0 && !!nx0.basic === !!c.basic && (nx0.lv || 0) === (c.lv || 0) && !!nx0.jx === !!c.jx ? nx0 : null;
     if (c.kind === 'all') guide = (c.jx ? 'JPT ' + XTOTAL : c.lv ? 'N' + c.lv + ' ' + (c.core ? '앞 1,000' : LORDER[c.lv].length) : c.basic ? '기본 ' + BTOTAL : TOTAL) + '개 전체 회독 완료. 시험까지 약점 복습 + 이 장 반복으로 굳히세요.';
     else if (c.kind === 'review') guide = chRange(c) + ' 총정리 완료. ' + (nx ? '다음은 ' + chName(nx.i) + '(' + chRange(nx) + ').' : '');
     else if (nx && nx.a !== c.a) guide = chRange(c) + ' 묶음 완성. 다음 묶음으로 — ' + chName(nx.i) + '.';
@@ -2597,7 +2556,7 @@ function renderWeak() {
     '<div class="scroll"><div class="wrap">' + tools +
       (sel ? '<p class="note" style="margin:4px 0 12px">뺄 단어를 눌러서 고르세요.</p>'
            : '<p class="note" style="margin:4px 0 12px">장을 넘나들며 합쳐서 ' + S.wkN + '번 이상 ‘모르겠음’ 누른 단어와 ★로 넣은 단어가 모여요. 많이 틀린 순이고, 카드 복습도 이 순서예요. 다 외운 단어는 ‘삭제’(다시 ' + S.wkN + '번 틀리면 돌아와요).</p>') +
-      (ids.length ? '<ul class="list' + (B.wmask ? ' masked' : '') + (sel ? ' picking' : '') + '" id="wlist">' + ids.map(id => rowHTML(id, true, sel, g === 'bk' ? 'k' : /^x\d+$/.test(g))).join('') + '</ul>' : '<p class="empty-note">아직 없어요. 회독하다가 ' + S.wkN + '번 이상 모르겠음 누른 단어가 여기에 쌓여요.</p>') +
+      (ids.length ? '<ul class="list' + (B.wmask ? ' masked' : '') + (sel ? ' picking' : '') + '" id="wlist">' + ids.map(id => rowHTML(id, true, sel, /^x\d+$/.test(g))).join('') + '</ul>' : '<p class="empty-note">아직 없어요. 회독하다가 ' + S.wkN + '번 이상 모르겠음 누른 단어가 여기에 쌓여요.</p>') +
     '</div></div>';
   const sc2 = V.weak.querySelector('.scroll'); if (sc2 && top) sc2.scrollTop = top;
 }
@@ -2613,7 +2572,7 @@ function renderBrowse() {
     '<div class="scroll" id="bsc"><div class="wrap">' +
       '<div class="filters">' +
         '<input class="search" id="bq" type="search" placeholder="한자 · 읽기 · 뜻으로 찾기" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(B.q) + '">' +
-        '<div class="frow">' + seg('tier', [['all', '전체'], ['S', 'S'], ['A', 'A'], ['B', 'B']].concat(BTOTAL ? [['K', '기본']] : [], LORDER[3].length ? [['N3', 'N3']] : [], LORDER[2].length ? [['N2', 'N2']] : [], XTOTAL ? [['JX', 'JPT']] : [], KTOTAL ? [['BK', '분카']] : [])) + seg('st', [['all', '전체'], ['new', '안 봄'], ['ng', '모름'], ['ok', '앎'], ['weak', '약점']]) + '</div>' +
+        '<div class="frow">' + seg('tier', [['all', '전체'], ['S', 'S'], ['A', 'A'], ['B', 'B']].concat(BTOTAL ? [['K', '기본']] : [], LORDER[3].length ? [['N3', 'N3']] : [], LORDER[2].length ? [['N2', 'N2']] : [], XTOTAL ? [['JX', 'JPT']] : [])) + seg('st', [['all', '전체'], ['new', '안 봄'], ['ng', '모름'], ['ok', '앎'], ['weak', '약점']]) + '</div>' +
         '<div class="cats">' + [['all', '모든 분야']].concat(CATS).map(([k, t]) => '<button class="chip" data-act="bf" data-grp="cat" data-v="' + k + '" aria-pressed="' + (B.cat === k) + '">' + t + '</button>').join('') + '</div>' +
       '</div><div class="list-meta" id="bmeta"></div><ul class="list' + (B.mask ? ' masked' : '') + '" id="blist"></ul>' +
     '</div></div>';
@@ -2625,7 +2584,7 @@ function renderList() {
   const rows = [];
   for (const id of ALL_IDS) {
     const w = byId.get(id);
-    if (B.tier !== 'all' && (B.tier === 'BK' ? !KNO.has(id) : B.tier === 'JX' ? !XNO.has(id) : B.tier === 'K' ? !BNO.has(id) : B.tier === 'N3' || B.tier === 'N2' ? !(LNO.has(id) && 'N' + LNO.get(id).L === B.tier) : !(NO.has(id) && w.t === B.tier))) continue;
+    if (B.tier !== 'all' && (B.tier === 'JX' ? !XNO.has(id) : B.tier === 'K' ? !BNO.has(id) : B.tier === 'N3' || B.tier === 'N2' ? !(LNO.has(id) && 'N' + LNO.get(id).L === B.tier) : !(NO.has(id) && w.t === B.tier))) continue;
     if (B.cat !== 'all' && w.c !== B.cat) continue;
     if (B.st !== 'all' && stOf(id) !== B.st) continue;
     if (q && !(w.w.includes(q) || w.r.includes(q) || toHira(w.r).includes(qh) || w.m.includes(q) || (w.ko && w.ko.includes(q)) || (w.y && w.y.includes(q)))) continue;
@@ -2658,7 +2617,7 @@ function renderChList(i) {
   const ng = c.ids.filter(id => stOf(id) === 'ng').length, wk = c.ids.filter(isWeak).length;
   openSheet(chName(i) + ' · ' + chRange(c),
     '<div class="sheet-tools"><button class="tb" data-act="smask" aria-pressed="' + B.smask + '">뜻 가리기</button><span class="note">' + c.ids.length + '개 · 모름 ' + ng + ' · 약점 ' + wk + (ch && ch.n ? ' · ' + ch.n + '회 완료' : '') + '</span></div>' +
-    '<ul class="list' + (B.smask ? ' masked' : '') + '" id="slist">' + c.ids.map(id => rowHTML(id, false, false, c.bk ? 'k' : !!c.jx)).join('') + '</ul>' +
+    '<ul class="list' + (B.smask ? ' masked' : '') + '" id="slist">' + c.ids.map(id => rowHTML(id, false, false, !!c.jx)).join('') + '</ul>' +
     '<div class="danger-zone"><button class="btn danger" data-act="chReset" data-i="' + i + '">이 장 기록 초기화</button><p class="note" style="margin-top:8px">회독 수·진행 상태만 지워요. 단어별 기록과 약점은 그대로.</p></div>');
 }
 function openSettings() { const sb = $('#sheet-body'), tt = $('#sheet-title'); const keep = sheetOpen && sb && tt && tt.textContent === '설정' ? sb.scrollTop : 0; openSettings0(); if (keep) { const b = $('#sheet-body'); if (b) b.scrollTop = keep; } }
@@ -2960,7 +2919,7 @@ if (IS_PWA) {
   }
   try { if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(p => { if (!p && navigator.storage.persist) return navigator.storage.persist(); }).catch(() => {}); } catch (e) {}
 }
-window.__t = {get ui() { return ui; }, BK, KORDER, KNO, KCH, genBkChapters, JX, XORDER, XNO, XCH, genJxChapters, tagsHTML, PARTS, CHAPTERS, AUD, AMEM, AV, AVH, audioPrune, storyHTML, kpHTML, explainHTML, KC, KZO, KZCH, kzBodyHTML, kzRun, kzAUrl, kzRepKey, kzRdKey, kzSayText, get kui() { return kui; }, get KZ() { return KZ; }, get sheetStack() { return sheetStack; }, getRun, isWeak, get S() { return S; }, get H() { return H; }};
+window.__t = {get ui() { return ui; }, JX, XORDER, XNO, XCH, genJxChapters, tagsHTML, PARTS, CHAPTERS, AUD, AMEM, AV, AVH, audioPrune, storyHTML, kpHTML, explainHTML, KC, KZO, KZCH, kzBodyHTML, kzRun, kzAUrl, kzRepKey, kzRdKey, kzSayText, get kui() { return kui; }, get KZ() { return KZ; }, get sheetStack() { return sheetStack; }, getRun, isWeak, get S() { return S; }, get H() { return H; }};
 })();
 </script>
 

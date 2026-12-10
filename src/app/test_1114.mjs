@@ -91,7 +91,7 @@ const openFold = async (page, key) => { await page.evaluate(k => { const d = doc
   const { ctx, page, errs } = await newPage(BASE);
   const tags = async id => { await page.evaluate(id => { const b = document.createElement('button'); b.dataset.act = 'open'; b.dataset.id = id; document.body.appendChild(b); b.click(); b.remove(); }, id); await page.waitForTimeout(120); const t = await page.$$eval('#sheet-body .ans-top .tb-t', a => a.map(x => x.textContent)); await page.evaluate(() => { const b = document.querySelector('#sheet [data-act="closeSheet"]'); if (b) b.click(); }); return t.join('|'); };
   const t1 = await tags(both.id), t2 = await tags(bOnly.id), t3 = await tags(mOnly.id);
-  ok(t1.replace(/^분카 S\|/, '') === '기본|BJT ' + both.t, '기본+BJT 카드: ' + t1);   /* 12/10: 분카 칸 단어면 맨 앞에 '분카 S'가 더 붙음 */
+  ok(t1 === '기본|BJT ' + both.t, '기본+BJT 카드: ' + t1);
   ok(t2 === '기본', '기본만: ' + t2);
   ok(t3 === 'BJT ' + mOnly.t, 'BJT만: ' + t3);
   ok(errs.length === 0, 'no errors (표시) ' + errs.slice(0, 2).join(' | '));
@@ -102,7 +102,7 @@ const openFold = async (page, key) => { await page.evaluate(k => { const d = doc
 if (process.env.LV_BASE) {
   const LB = process.env.LV_BASE, ld = JSON.parse(fs.readFileSync(process.env.LV_DATA, 'utf8'));
   const n3 = ld.words.filter(w => w.jl === 3).length, n2 = ld.words.filter(w => w.jl === 2).length;
-  const keysOf = async base => { const { ctx, page } = await newPage(base); const k = await page.evaluate(() => window.__t.CHAPTERS.filter(c => !c.lv && !c.bk).map(c => c.key));   /* 12/10: 분카 장 뺌 */ await ctx.close(); return k; };
+  const keysOf = async base => { const { ctx, page } = await newPage(base); const k = await page.evaluate(() => window.__t.CHAPTERS.filter(c => !c.lv).map(c => c.key)); await ctx.close(); return k; };
   const k0 = await keysOf(BASE), k1 = await keysOf(LB);
   ok(k0.length > 0 && JSON.stringify(k0) === JSON.stringify(k1), 'N3·N2를 넣어도 BJT·기본 장 키는 그대로 (' + k0.length + ')');
   const pinN3 = ld.words.filter(w => w.jl === 3 && w.jn <= 500).slice(3, 5).map(w => w.id);

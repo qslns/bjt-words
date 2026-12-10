@@ -60,7 +60,7 @@ const snap = page => page.evaluate(() => {
     chap, desc, keys: t.CHAPTERS.map(c => c.key), nCh: t.CHAPTERS.length,
     w: JSON.stringify(H.w), wr: JSON.stringify(H.wr), wru: H.wru, lt: JSON.stringify({ pos: H.lt.pos, done: H.lt.done, t: H.lt.t }), g: JSON.stringify(H.g),
     S: JSON.stringify(S), KZ: JSON.stringify(KZ), kzKeys: t.KZCH.map(c => c.key),
-    weak: ids.filter(t.isWeak).sort((a, b) => a - b).join(','), nW: (d => d.words.length + ((d.bk || {}).cards || []).length)(JSON.parse(document.getElementById('bjt-data').textContent)),   /* 12/10: 분카 새 카드도 전체 단어 수에 듦 */
+    weak: ids.filter(t.isWeak).sort((a, b) => a - b).join(','), nW: JSON.parse(document.getElementById('bjt-data').textContent).words.length,
     banner: q('#v-home .resume'), stats: q('#v-home .stats'), wk: q('#v-home .wk-top .wk-h'), kzSum: q('#v-home details[data-g="kz"] > summary')
   };
 });

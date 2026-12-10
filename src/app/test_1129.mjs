@@ -48,12 +48,12 @@ const openFold = async (page, key) => { await page.evaluate(k => { const d = doc
 let oldKeys;
 {
   const { ctx, page } = await newPage(BASE, fs.readFileSync(OLD, 'utf8'));
-  oldKeys = await page.evaluate(() => ({ nl: window.__t.CHAPTERS.filter(c => !c.lv && !c.bk).map(c => c.key), l: window.__t.CHAPTERS.filter(c => c.lv).map(c => c.key), kz: window.__t.KZCH.map(c => c.key), kzo: window.__t.KZO.join(''), names: window.__t.CHAPTERS.filter(c => c.lv).map(c => c.lv + ':' + c.a + '-' + c.b + ':' + c.kind) }));
+  oldKeys = await page.evaluate(() => ({ nl: window.__t.CHAPTERS.filter(c => !c.lv).map(c => c.key), l: window.__t.CHAPTERS.filter(c => c.lv).map(c => c.key), kz: window.__t.KZCH.map(c => c.key), kzo: window.__t.KZO.join(''), names: window.__t.CHAPTERS.filter(c => c.lv).map(c => c.lv + ':' + c.a + '-' + c.b + ':' + c.kind) }));
   await ctx.close();
 }
 {
   const { ctx, page, errs } = await newPage(BASE);
-  const k = await page.evaluate(() => ({ nl: window.__t.CHAPTERS.filter(c => !c.lv && !c.bk).map(c => c.key),   /* 12/10: 분카 장은 맨 뒤에 새로 붙음(test_1210) */ l: window.__t.CHAPTERS.filter(c => c.lv).map(c => c.key), kz: window.__t.KZCH.map(c => c.key), kzo: window.__t.KZO.join(''), names: window.__t.CHAPTERS.filter(c => c.lv).map(c => c.lv + ':' + c.a + '-' + c.b + ':' + c.kind),
+  const k = await page.evaluate(() => ({ nl: window.__t.CHAPTERS.filter(c => !c.lv).map(c => c.key), l: window.__t.CHAPTERS.filter(c => c.lv).map(c => c.key), kz: window.__t.KZCH.map(c => c.key), kzo: window.__t.KZO.join(''), names: window.__t.CHAPTERS.filter(c => c.lv).map(c => c.lv + ':' + c.a + '-' + c.b + ':' + c.kind),
     n3: window.__t.CHAPTERS.find(c => c.lv === 3 && c.kind === 'all' && !c.core).ids, n2: window.__t.CHAPTERS.find(c => c.lv === 2 && c.kind === 'all' && !c.core).ids }));
   ok(k.nl.length > 60 && JSON.stringify(k.nl) === JSON.stringify(oldKeys.nl), '기본·BJT 장 키 ' + k.nl.length + '개 전부 그대로(진도 유지)');
   ok(k.kz.length > 0 && JSON.stringify(k.kz) === JSON.stringify(oldKeys.kz) && k.kzo === oldKeys.kzo, '한자 칸 순서·장 키 ' + k.kz.length + '개 그대로');
