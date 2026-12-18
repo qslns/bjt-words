@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 import fs from 'fs';
 const BASE = process.env.BASE || 'http://127.0.0.1:8767/';
 const KEY = fs.readFileSync(process.env.KEY, 'utf8').trim();
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' });
+const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}) });
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
 async function open(vp, key) {
   const ctx = await browser.newContext({ viewport: vp, serviceWorkers: 'block' });
