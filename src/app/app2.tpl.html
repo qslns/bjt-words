@@ -859,6 +859,9 @@ const LTOTAL = LV.reduce((n, L) => n + LORDER[L].length, 0);
 const XORDER = JX.order.filter(id => byId.has(id));
 const XNO = new Map(XORDER.map((id, i) => [id, {n: i + 1, g: 'SABC'.includes(JX.g[id]) && String(JX.g[id]).length === 1 ? JX.g[id] : ''}]));
 const XTOTAL = XORDER.length;
+/* 12/18 JPT S 넘겨보기: 가볍게 1회독 화면을 목록만 바꿔 씀 */
+const XS = XORDER.filter(id => XNO.get(id).g === 'S');
+let LT = 'lt'; const LTL = () => LT === 'xs' ? XS : ORDER, LTN = () => LTL().length;
 const ALL_IDS = ORDER.concat(BORDER.filter(id => !NO.has(id)), [].concat(...LV.map(L => LORDER[L])).filter(id => !NO.has(id) && !BNO.has(id)), XORDER.filter(id => !NO.has(id) && !BNO.has(id) && !LNO.has(id)));
 const ALLN = ALL_IDS.length;
 const lvLab = id => { const l = LNO.get(id); return l ? 'N' + l.L + ' ' + l.n : ''; };
@@ -1068,8 +1071,9 @@ function cleanW(x) {
   const rm = +x.rm;
   return {n: nn(x.n), m: nn(x.m), l: x.l === 1 ? 1 : x.l === 0 ? 0 : -1, t: nn(x.t), pin: x.pin ? 1 : 0, rm: Number.isFinite(rm) && rm >= 0 ? rm : -1, u: nn(x.u)};
 }
-const blankH = () => ({ch: {}, w: {}, wr: null, wru: 0, wrp: {}, wrpu: {}, g: {tt: 0, d: {}}, lt: {pos: 0, done: 0, t: 0, u: 0}, lay: LAYOUT, rs: 0, u: 0, zz: {ch: {}, w: {}, wrp: {}, wrpu: {}}});
+const blankH = () => ({ch: {}, w: {}, wr: null, wru: 0, wrp: {}, wrpu: {}, g: {tt: 0, d: {}}, lt: {pos: 0, done: 0, t: 0, u: 0}, xs: {pos: 0, done: 0, t: 0, u: 0}, lay: LAYOUT, rs: 0, u: 0, zz: {ch: {}, w: {}, wrp: {}, wrpu: {}}});
 function cleanLt(x) { x = obj(x); let pos = Math.min(Math.floor(nn(x.pos)), Math.max(0, TOTAL - 1)); const id = +x.id; if (Number.isInteger(id) && NO.has(id)) pos = NO.get(id) - 1; return {pos, id: ORDER[pos], done: nn(x.done), t: nn(x.t), u: nn(x.u)}; }
+function cleanXs(x) { x = obj(x); let pos = Math.min(Math.floor(nn(x.pos)), Math.max(0, XS.length - 1)); const k = XS.indexOf(+x.id); if (k >= 0) pos = k; return {pos, id: XS[pos], done: nn(x.done), t: nn(x.t), u: nn(x.u)}; }
 function normH(o) {
   const h = blankH();
   if (!o || typeof o !== 'object') return h;
@@ -1092,6 +1096,7 @@ function normH(o) {
     for (const k in zp) putR(zp[k], k); for (const k in wp) putR(wp[k], k);
     for (const k in zpu) putU(zpu[k], k); for (const k in wpu) putU(wpu[k], k); }
   h.lt = cleanLt(o.lt);
+  h.xs = XS.length ? cleanXs(o.xs) : Object.assign({pos: 0, done: 0, t: 0, u: 0}, obj(o.xs));
   const g = obj(o.g); h.g.tt = nn(g.tt);
   const d = obj(g.d); for (const k in d) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) h.g.d[k] = nn(d[k]);
   h.rs = nn(o.rs); h.u = nn(o.u);
@@ -1484,6 +1489,7 @@ function mergeH(R) {
   const rch = obj(R.ch), rlk = R.lay === LAYOUT ? null : legacyKeys(R.lay);
   const rlt = cleanLt(R.lt);
   if (rlt.u > nn(H.lt && H.lt.u)) { H.lt = rlt; res.changed = true; } else if (nn(H.lt && H.lt.u) > rlt.u) res.localNewer = true;
+  if (XS.length) { const rx = cleanXs(R.xs); if (rx.u > nn(H.xs && H.xs.u)) { H.xs = rx; res.changed = true; } else if (nn(H.xs && H.xs.u) > rx.u) res.localNewer = true; }
   for (const k in rch) {
     const r = cleanCh(rch[k]); if (!r) continue;
     const key = r.k || (rlk ? rlk[+k] : null); const i = key != null ? KEY2I.get(key) : undefined;
@@ -1696,7 +1702,7 @@ function renderHome() {
         : '<span class="dchip" title="' + (exD.getUTCMonth() + 1) + '/' + exD.getUTCDate() + '(' + WD[exD.getUTCDay()] + ') 시험">' + ddTxt + '</span>') + '<div class="grow"></div>' +
       (FS.ok && !STANDALONE ? '<button class="tb" data-act="full" aria-label="전체화면">' + ICON.full + '<span class="sm-hide">전체화면</span></button>' : '') +
       '<button class="tb" data-act="settings" aria-label="설정">' + ICON.gear + '</button></header>' +
-    '<div class="scroll"><div class="wrap home">' + installHint() + weakTopHTML() + banner + basicHTML() + jxHTML() + partsHTML() + lvHTML(3) + lvHTML(2) + kzHomeHTML() +
+    '<div class="scroll"><div class="wrap home">' + installHint() + weakTopHTML() + banner + basicHTML() + jxHTML() + xsHTML() + partsHTML() + lvHTML(3) + lvHTML(2) + kzHomeHTML() +
       '<section class="grp"><div class="zrow"><div class="side"><button class="btn big" data-act="browse"><span>전체 단어 목록</span><small>' + ALLN.toLocaleString() + '</small></button></div>' +
         '<div class="side"><div class="stats"><span>본 단어 <b>' + seen + '</b>/' + ALLN + '</span><span>마지막 판정 앎 <b>' + okN + '</b></span><span>끝낸 장 <b>' + done + '</b>/' + CHAPTERS.length + '</span><span>오늘 <b>' + fmtDur(today) + '</b></span><span>총 <b>' + fmtDur(H.g.tt) + '</b></span></div></div>' +
       '</div></section>' +
@@ -1776,6 +1782,14 @@ function jxHTML() {
   return bigFoldHTML('X', 'grp-jx', 'JPT 단어', 'JPT 1–' + XTOTAL, 'JPT에 잘 나오는 말부터(등급 S → C) · 다른 칸과 겹치는 건 같은 카드 · 하루 분량 묶음 안에서 50개 단위로 쌓아 가며 회독', cs,
     p => ({key: 'x' + p, title: 'JPT ' + (p + 1) + '부', range: 'JPT ' + jxPartA(p) + '–' + Math.min(XTOTAL, jxPartB(p))}), 'JPT 전체 총정리');
 }
+/* 12/18 JPT S 넘겨보기: JPT가 풀렸을 때만. 외우기(알고있음/모르겠음) 없이 한 장씩 넘겨 봄 */
+function xsHTML() {
+  if (JX.state !== 'open' || !XS.length) return '';
+  const x = H.xs || {pos: 0, done: 0}, N = XS.length, started = x.pos > 0 || x.done > 0, p = Math.min(x.pos + 1, N);
+  return '<section class="lite xs"><div class="lite-h"><b>JPT S 넘겨보기</b><span>JPT S급 ' + N + '개 · 외우기 없이 한 장씩 넘겨 봄 · 뜻·예문이 바로 보임' + (x.done ? ' · ' + x.done + '번 완주' : '') + '</span></div>' +
+    '<div class="lite-p"><span>' + p + ' / ' + N + '</span><span class="lbar"><i style="width:' + (100 * x.pos / N).toFixed(1) + '%"></i></span><span>' + pct(x.pos, N) + '%</span></div>' +
+    '<div class="lite-acts"><button class="btn stamp big" data-act="xsGo">' + (started ? '이어서 · ' + p + '번째' : '시작하기') + ' →</button>' + (started ? '<button class="btn big" data-act="xsRestart">처음부터</button>' : '') + '</div></section>';
+}
 function basicHTML() {
   if (!BTOTAL) return '';
   const cs = CHAPTERS.filter(c => c.basic);
@@ -1792,12 +1806,13 @@ function partsHTML() {
 
 /* ================= 가볍게 1회독 ================= */
 let lt0 = 0;
-function ltSave() { H.lt.id = ORDER[H.lt.pos]; H.lt.u = Date.now(); saveH(); }
-function ltTime() { const m = mono(); if (lt0) { const dt = Math.min(90e3, Math.max(0, m - lt0)); H.lt.t += dt; H.g.tt += dt; const k = dayKey(Date.now()); H.g.d[k] = (H.g.d[k] || 0) + dt; } lt0 = m; }
-function openLight(fresh) {
-  if (!H.lt) H.lt = {pos: 0, done: 0, t: 0, u: 0};
-  if (fresh) H.lt.pos = 0;
-  H.lt.pos = Math.min(Math.max(0, H.lt.pos), TOTAL - 1);
+function ltSave() { H[LT].id = LTL()[H[LT].pos]; H[LT].u = Date.now(); saveH(); }
+function ltTime() { const m = mono(); if (lt0) { const dt = Math.min(90e3, Math.max(0, m - lt0)); H[LT].t += dt; H.g.tt += dt; const k = dayKey(Date.now()); H.g.d[k] = (H.g.d[k] || 0) + dt; } lt0 = m; }
+function openLight(fresh, k) {
+  LT = k === 'xs' && XS.length ? 'xs' : 'lt';
+  if (!H[LT]) H[LT] = {pos: 0, done: 0, t: 0, u: 0};
+  if (fresh) H[LT].pos = 0;
+  H[LT].pos = Math.min(Math.max(0, H[LT].pos), LTN() - 1);
   ltSave(); closeModal(); closeSheet();
   lt0 = mono();
   show('light'); renderLight(true);
@@ -1807,29 +1822,35 @@ function lightMove(d) {
   if (m < ui.lock) return;
   ui.lock = m + 250;
   ltTime(); stopVoice();
-  const np = H.lt.pos + d;
+  const np = H[LT].pos + d;
   if (np < 0) { toast('첫 단어예요'); return; }
-  if (np >= TOTAL) {
-    H.lt.done++; H.lt.pos = 0; ltSave();
-    openModal('<div class="dlg"><div class="hanko" aria-hidden="true">済</div><h2>전체 1회독 끝!</h2><p>' + TOTAL.toLocaleString() + '개를 한 번씩 다 봤어요. 이제 회독 장으로 넘어가서 알고있음/모르겠음으로 굳혀요.</p>' +
+  if (np >= LTN() && LT === 'xs') {
+    H[LT].done++; H[LT].pos = 0; ltSave();
+    openModal('<div class="dlg"><div class="hanko" aria-hidden="true">済</div><h2>JPT S 다 봤어요!</h2><p>S급 ' + LTN() + '개를 한 번씩 다 넘겨 봤어요.</p>' +
+      '<div class="dlg-acts"><button class="btn primary" data-act="xsGo">처음부터 다시 →</button><button class="btn" data-act="home">홈으로</button></div></div>', false);
+    return;
+  }
+  if (np >= LTN()) {
+    H[LT].done++; H[LT].pos = 0; ltSave();
+    openModal('<div class="dlg"><div class="hanko" aria-hidden="true">済</div><h2>전체 1회독 끝!</h2><p>' + LTN().toLocaleString() + '개를 한 번씩 다 봤어요. 이제 회독 장으로 넘어가서 알고있음/모르겠음으로 굳혀요.</p>' +
       '<div class="dlg-acts"><button class="btn primary" data-act="openCh" data-i="' + suggestNext() + '">' + chName(suggestNext()) + ' 시작 →</button><button class="btn" data-act="home">홈으로</button></div></div>', false);
     return;
   }
-  H.lt.pos = np; ltSave();
+  H[LT].pos = np; ltSave();
   renderLight(true);
 }
 function renderLight(play) {
-  const id = ORDER[H.lt.pos], w = byId.get(id);
+  const id = LTL()[H[LT].pos], w = byId.get(id);
   if (!w) { show('home'); return; }
   const weak = isWeak(id);
   const n = [...w.w].length;
   const e = w.e[0];
   V.light.innerHTML = '<header class="sbar"><button class="tb" data-act="ltExit" aria-label="닫기 (자동 저장)">' + ICON.close + '</button>' +
-      '<div class="sb-t"><b>가볍게 1회독</b><span>반복 없이 한 번씩</span></div>' +
-      '<div class="sb-p"><b>' + (H.lt.pos + 1).toLocaleString() + ' / ' + TOTAL.toLocaleString() + '</b><span>' + pct(H.lt.pos + 1, TOTAL) + '%</span></div>' +
+      '<div class="sb-t"><b>' + (LT === 'xs' ? 'JPT S 넘겨보기' : '가볍게 1회독') + '</b><span>' + (LT === 'xs' ? '외우기 없이 넘기면서' : '반복 없이 한 번씩') + '</span></div>' +
+      '<div class="sb-p"><b>' + (H[LT].pos + 1).toLocaleString() + ' / ' + LTN().toLocaleString() + '</b><span>' + pct(H[LT].pos + 1, LTN()) + '%</span></div>' +
       '<button class="tb star" data-act="ltStar" aria-pressed="' + weak + '" aria-label="약점 단어에 ' + (weak ? '서 빼기' : ' 넣기') + '">' + (weak ? ICON.star : ICON.starO) + '</button></header>' +
-    '<div class="pbar"><i style="width:' + (100 * (H.lt.pos + 1) / TOTAL).toFixed(2) + '%"></i></div>' +
-    '<div class="scroll" id="lsc"><div class="stage' + modeCls() + '"><div class="cf-top">' + tagsHTML(w.id) + '<span>' + esc(CAT[w.c] || '') + '</span><span class="no">No.' + NO.get(id) + '</span></div>' +
+    '<div class="pbar"><i style="width:' + (100 * (H[LT].pos + 1) / LTN()).toFixed(2) + '%"></i></div>' +
+    '<div class="scroll" id="lsc"><div class="stage' + modeCls() + '"><div class="cf-top">' + tagsHTML(w.id) + '<span>' + esc(CAT[w.c] || '') + '</span><span class="no">' + (LT === 'xs' ? 'JPT ' + XNO.get(id).n : 'No.' + NO.get(id)) + '</span></div>' +
       '<div class="lt"><div class="lt-a">' +
         '<section class="lt-head"><button class="lt-word' + (n >= 10 ? ' xlong' : n >= 6 ? ' long' : '') + '" data-act="sayW" data-id="' + id + '" lang="ja" aria-label="발음 듣기">' + headRuby(w) + '</button>' +
           (w.r !== w.w ? '<div class="lt-read" lang="ja">' + esc(w.r) + '</div>' : '') +
@@ -1843,7 +1864,7 @@ function renderLight(play) {
       '</div></div></div></div>' +
     '<footer class="abar"><div class="abar-in"><button class="ab ab-ng" data-act="ltPrev" aria-label="이전 단어">← 이전</button><button class="ab ab-ok" data-act="ltNext" aria-label="다음 단어">다음 →</button></div></footer>';
   const sc = $('#lsc'); if (sc) sc.scrollTop = 0;
-  if (AUD.on) AMEM.want([AUD.url('w', id), AUD.url('s', id, 0)].concat(ORDER[H.lt.pos + 1] != null ? [AUD.url('w', ORDER[H.lt.pos + 1])] : []));
+  if (AUD.on) AMEM.want([AUD.url('w', id), AUD.url('s', id, 0)].concat(LTL()[H[LT].pos + 1] != null ? [AUD.url('w', LTL()[H[LT].pos + 1])] : []));
   if (play && S.auto) sayWord(id);
 }
 
@@ -2777,11 +2798,13 @@ function act(a, el) {
     case 'undo': undo(); break;
     case 'lis': { setS({lis: !S.lis}); if (view === 'study' && ctx && ui.id != null) { renderStudy(); if (S.lis && !ui.rev) sayWord(ui.id); } toast(S.lis ? '소리 모드: 발음만 듣고 맞혀요' : '소리 모드를 껐어요'); break; }
     case 'ltGo': openLight(false); break;
+    case 'xsGo': openLight(false, 'xs'); break;
+    case 'xsRestart': askConfirm('JPT S 넘겨보기를 처음부터?', '지금 위치(' + (H.xs.pos + 1) + '번째)를 버리고 처음부터 봐요. 단어 기록과 약점은 그대로예요.', '처음부터', () => openLight(true, 'xs')); break;
     case 'ltRestart': askConfirm('가볍게 1회독을 처음부터?', '지금 위치(No.' + (H.lt.pos + 1) + ')를 버리고 No.1부터 다시 봐요. 단어 기록과 약점은 그대로예요.', '처음부터', () => openLight(true)); break;
     case 'ltNext': lightMove(1); break;
     case 'ltPrev': lightMove(-1); break;
-    case 'ltExit': ltTime(); ltSave(); Sync.flushNow(); stopVoice(); show('home'); toast('저장했어요 · No.' + (H.lt.pos + 1) + '부터 이어서 할 수 있어요'); break;
-    case 'ltStar': { const id = ORDER[H.lt.pos]; const on = !isWeak(id); setWeak(id, on); renderLight(false); toast(on ? '약점 단어에 넣었어요' : '약점 단어에서 뺐어요'); break; }
+    case 'ltExit': ltTime(); ltSave(); Sync.flushNow(); stopVoice(); show('home'); toast('저장했어요 · ' + (LT === 'xs' ? 'JPT S ' + (H[LT].pos + 1) + '번째' : 'No.' + (H[LT].pos + 1)) + '부터 이어서 할 수 있어요'); break;
+    case 'ltStar': { const id = LTL()[H[LT].pos]; const on = !isWeak(id); setWeak(id, on); renderLight(false); toast(on ? '약점 단어에 넣었어요' : '약점 단어에서 뺐어요'); break; }
     case 'loopGo': loopGo(el.dataset.v === '1'); break;
     case 'roundGo': roundGo(el.dataset.v === '1'); break;
     case 'star': { if (ui.id == null) break; const on = !isWeak(ui.id); setWeak(ui.id, on); const bar = V.study.querySelector('.sbar'); if (bar) { const tmp = document.createElement('div'); tmp.innerHTML = sbarHTML(getRun(), ui.id); bar.replaceWith(tmp.firstChild); } toast(on ? '약점 단어에 넣었어요' : '약점 단어에서 뺐어요'); break; }
@@ -2878,7 +2901,7 @@ document.addEventListener('keydown', e => {
   const k = e.key;
   if (k === 'Enter' && e.target.getAttribute && e.target.getAttribute('role') === 'button') { e.preventDefault(); e.target.click(); return; }
   if (k === 'Escape') { if (modalOpen && modalDismiss) closeModal(); else if (sheetOpen) closeSheet(); else if (view !== 'home' && !modalOpen) { if (view === 'study') act('exit', document.body); else if (view === 'light') act('ltExit', document.body); else show('home'); } return; }
-  if (view === 'light' && !sheetOpen && !modalOpen) { if (k === 'ArrowRight' || k === ' ' || k === 'Enter') { e.preventDefault(); lightMove(1); } else if (k === 'ArrowLeft') { e.preventDefault(); lightMove(-1); } else if (k === 'r' || k === 'R') sayWord(ORDER[H.lt.pos]); return; }
+  if (view === 'light' && !sheetOpen && !modalOpen) { if (k === 'ArrowRight' || k === ' ' || k === 'Enter') { e.preventDefault(); lightMove(1); } else if (k === 'ArrowLeft') { e.preventDefault(); lightMove(-1); } else if (k === 'r' || k === 'R') sayWord(LTL()[H[LT].pos]); return; }
   if (view !== 'study' || sheetOpen || modalOpen || !ctx) return;
   if (k === ' ' || k === 'Enter') { e.preventDefault(); if (ui.mode === 'unknown') goNext(); else if (!ui.rev) showExplain(); }
   else if (k === '1' || k === 'ArrowLeft') { e.preventDefault(); answer(false); }
